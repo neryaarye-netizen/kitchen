@@ -11,6 +11,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="הזמנות מזון">
+<script>/* דף המזכירות (?a=prices) – אפליקציה נפרדת: "מזכירות מטבח" */
+if (/[?&]a=prices(&|$)/.test(location.search)) { document.querySelector('link[rel="manifest"]').href = 'manifest-office.webmanifest';
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'מזכירות מטבח'; document.title = 'מזכירות – מטבח מאירים ביפו';
+  document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]').forEach(function (l) { l.href = 'icon-office-192.png'; }); }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -83,7 +87,13 @@ input.tx:focus,select.tx:focus,textarea.tx:focus{border-color:var(--blue);box-sh
 table.g{width:100%;border-collapse:separate;border-spacing:0 6px}
 table.g th{font-size:13px;color:var(--muted);font-weight:700;text-align:center;padding:0 4px}
 table.g th.dh{text-align:right}
-table.g td{padding:0 3px;vertical-align:middle}
+table.g td{padding:0 3px;vertical-align:middle;position:relative}
+.dnb{position:absolute;left:7px;top:5px;border:0;background:#EEF4FA;border-radius:7px;font-size:12px;line-height:1;padding:3px 4px;opacity:.75;cursor:pointer}
+.dnb.on{background:#FFE08A;opacity:1}
+tr.dnr td{padding:0 3px 6px}
+.dnx{display:flex;gap:6px;align-items:center;background:#FFF8DC;border:1.5px solid #F2C94C;border-radius:10px;padding:5px 9px;margin-top:3px}
+.dnx span{white-space:nowrap;font-weight:700;color:#8a6d00;font-size:13.5px}
+.dnx input{flex:1;min-width:0;width:10px;border:0;background:transparent;font:inherit;font-size:16px;outline:none;padding:3px 0}
 table.g td.day{background:var(--instbg);border-radius:10px;padding:6px 10px;width:34%}
 table.g td.day b{display:block;font-size:15px}
 table.g td.day span{display:block;font-size:12px;color:var(--muted)}
@@ -229,6 +239,14 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
     setTimeout(function () { var el = $('#sec-sp'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
   }
   function clearQ() { S.q = emptyQ(); S.same = false; render(); }
+  // הערות: "כללי | רביעי: חלבי" – החלק הכללי בשדה למטה, וההערות לכל יום בתוך הטבלה
+  var DAYRX = /^(ראשון|שני|שלישי|רביעי|חמישי|שישי)\s*:\s*(.+)$/;
+  function nSplit(s) { var o = { gen: [], days: {} }; String(s || '').split('|').forEach(function (p) { p = p.trim(); if (!p) return; var m = DAYRX.exec(p); if (m) { var d = DAYS.indexOf(m[1]); o.days[d] = (o.days[d] ? o.days[d] + ' / ' : '') + m[2].trim(); } else o.gen.push(p); }); return o; }
+  function nJoin(gen, days) { var a = []; if (String(gen || '').trim()) a.push(String(gen).trim()); for (var d = 0; d < 6; d++) if (days[d] && String(days[d]).trim()) a.push(DAYS[d] + ': ' + String(days[d]).replace(/\|/g, '/').trim()); return a.join(' | '); }
+  function nGen(m) { return nSplit(S.notes[m]).gen.join(' | '); }
+  function nDay(m, d) { return nSplit(S.notes[m]).days[d] || ''; }
+  function nSetGen(m, v) { var o = nSplit(S.notes[m]); S.notes[m] = nJoin(String(v).replace(/\|/g, '/'), o.days); }
+  function nSetDay(m, d, v) { var o = nSplit(S.notes[m]); o.days[d] = v; S.notes[m] = nJoin(o.gen.join(' | '), o.days); }
 
   // ---------- ציור ----------
   function render() {
@@ -236,7 +254,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
     var h = '';
     if (IS_DEMO && !BOOT) h += demoBar();
     h += '<header class="top"><div class="in"><img src="' + LOGO_K + '" alt="מחלקת המטבח" onerror="this.style.visibility=\'hidden\'">' +
-      '<div class="t"><h1>' + (B.view === 'approve' ? 'בקשת שינוי – לאישור' : B.view === 'sendnow' ? 'שליחת הלו״ז למטבח' : B.view === 'prices' || B.view === 'plogin' ? 'עדכון מחירים' : 'הזמנת מזון שבועית') + '</h1><span class="chip">' + esc(B.inst ? B.inst.name : 'מטבח מאירים ביפו') + '</span>' +
+      '<div class="t"><h1>' + (B.view === 'approve' ? 'בקשת שינוי – לאישור' : B.view === 'sendnow' ? 'שליחת הלו״ז למטבח' : B.view === 'prices' || B.view === 'plogin' ? 'מזכירות – מחירים ולו״ז' : 'הזמנת מזון שבועית') + '</h1><span class="chip">' + esc(B.inst ? B.inst.name : 'מטבח מאירים ביפו') + '</span>' +
       (B.unified && B.view === 'order' && !S.sending ? '<button type="button" class="sw" data-act="switch">החלפת מוסד</button>' : '') +
       (B.view === 'order' && S.week && !S.done ? '<span class="wkl">' + (S.week === 'cur' ? 'עדכון לשבוע הנוכחי' : 'הזמנה לשבוע הבא') + ' • <bdi dir="ltr">' + esc(String(W().title || '').split('|')[0].replace(/^שבוע\s*/, '').trim()) + '</bdi></span>' : '') + '</div>' +
       '<img src="' + LOGO_M + '" alt="מאירים ביפו" onerror="this.style.visibility=\'hidden\'"></div></header>';
@@ -262,15 +280,17 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
   // ---------- 📲 הוספה למסך הבית (רק באתר החיצוני) ----------
   var INST_EVT = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST_EVT = e; if (B.view === 'order' || B.view === 'pick') render(); });
-  window.addEventListener('appinstalled', function () { store('installHidden', '1'); });
+  window.addEventListener('appinstalled', function () { store(instKey(), '1'); });
+  function instKey() { return /[?&]a=prices(&|$)/.test(location.search) ? 'installHiddenOffice' : 'installHidden'; }
   function installBanner() {
-    if (!HAS_API || store('installHidden') === '1') return '';
+    if (!HAS_API || store(instKey()) === '1') return '';
     if ((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone) return '';
-    if (B.view !== 'order' && B.view !== 'pick') return '';
+    if (B.view !== 'order' && B.view !== 'pick' && B.view !== 'prices') return '';
+    var off = B.view === 'prices';
     var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     if (!INST_EVT && !ios) return '';
     return '<section class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#E6F1FA">' +
-      '<div style="flex:1;min-width:200px"><b>📲 להוסיף את דף ההזמנה למסך הבית?</b><div class="muted" style="font-size:14px">ככה הוא נפתח כמו אפליקציה, בלחיצה אחת.</div>' +
+      '<div style="flex:1;min-width:200px"><b>📲 ' + (off ? 'להתקין את "מזכירות מטבח" כאפליקציה?' : 'להוסיף את דף ההזמנה למסך הבית?') + '</b><div class="muted" style="font-size:14px">' + (off ? 'נפתח ישר לשליחת הלו״ז ועדכון המחירים – בטלפון או במחשב.' : 'ככה הוא נפתח כמו אפליקציה, בלחיצה אחת.') + '</div>' +
       (S.iosHelp ? '<div class="note i" style="margin-top:8px">באייפון: לוחצים על כפתור השיתוף <b>⬆️</b> בתחתית המסך ← <b>"הוסף למסך הבית"</b>.</div>' : '') + '</div>' +
       '<button type="button" class="btn pri" data-act="install">הוספה</button><button type="button" class="lnk" data-act="installno">לא, תודה</button></section>';
   }
@@ -293,7 +313,15 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
   }
   function prInput(key, v, w) { return '<input class="tx" style="text-align:center;padding:7px 4px;font-weight:700;width:' + (w || 84) + 'px" inputmode="decimal" data-pr="' + key + '" value="' + esc(prVal(key, v)) + '">'; }
   function renderPrices() {
-    var h = '', miss = B.specials.filter(function (x) { return x.missing; }).length;
+    var h = '', miss = B.specials.filter(function (x) { return x.missing; }).length, mb = PR.meBusy, mt = PR.meTo || (PR.meTo = { me: true, drv: false });
+    var chk = function (k, label, sub) { return '<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid ' + (mt[k] ? '#2A86C2;background:#EEF6FC' : 'var(--line)') + ';border-radius:12px;margin-bottom:8px;cursor:pointer">' +
+      '<input type="checkbox" data-me="' + k + '"' + (mt[k] ? ' checked' : '') + (mb ? ' disabled' : '') + ' style="width:22px;height:22px;margin-top:2px"><span><b>' + label + '</b><br><small class="muted">' + sub + '</small></span></label>'; };
+    h += '<section class="card"><h2>🗓️ שליחת הלו״ז השבועי</h2><p class="sub">לפי ההזמנות כרגע. בוחרים למי לשלוח, ואז את השבוע. לוקח בערך דקה.</p>' +
+      chk('me', '📥 אליי' + (B.who ? ' <span dir="ltr" style="font-weight:400">(' + esc(B.who) + ')</span>' : ''), 'לו״ז המטבח + רשימת הנסיעות (PDF + תמונה)') +
+      chk('drv', '🚐 לאחראי הנהגים' + (B.drivers ? ' – ' + esc(B.drivers) : ''), 'מייל הנסיעות שלו: טבלה שבועית, רשימות לפי מוסדות וכפתורי וואטסאפ לנהגים') +
+      '<div class="quick"><button type="button" class="btn pri" data-act="mesend" data-w="next"' + (mb ? ' disabled' : '') + '>' + (mb === 'next' ? '<span class="spin"></span> שולח…' : '📤 שבוע הבא') + '</button>' +
+      '<button type="button" class="btn sec" data-act="mesend" data-w="cur"' + (mb ? ' disabled' : '') + '>' + (mb === 'cur' ? '<span class="spin"></span> שולח…' : '📤 השבוע הנוכחי') + '</button></div>' +
+      (PR.meMsg ? '<div class="note ' + (PR.meErr ? 'w' : 'ok') + '" style="margin-top:10px">' + esc(PR.meMsg) + '</div>' : '') + '</section>';
     h += '<section class="card"><h2>⭐ הזמנות מיוחדות – מחיר</h2><p class="sub">' + (miss ? '<b style="color:var(--err)">' + miss + ' בלי מחיר.</b> ' : 'לכל ההזמנות יש מחיר ✓ ') +
       'מוצגות גם כל ההזמנות של השבוע הנוכחי והבא. "💡 הצעה" ממלאת מחיר משוער לפי טבלת מחירי ההצעה למטה – כדאי לבדוק מול המטבח.</p>' +
       (miss ? '<div class="quick"><button type="button" class="btn sec" data-act="prsugall">💡 הצעה לכל מה שחסר</button></div>' : '');
@@ -488,14 +516,20 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
       meals.forEach(function (m) {
         var v = S.q[m][d], base = baseVal(wk, m, d, cur), chg = isChg(wk, v, base), ph = !cur && !wk.ordered && base ? ' placeholder="' + esc(base) + '"' : '';
         h += '<td><input class="qi' + (chg ? ' chg' : '') + '" type="text" inputmode="numeric" pattern="[0-9]*" data-q="' + m + d + '" value="' + esc(v) + '"' + ph + (past ? ' disabled' : '') + ' aria-label="' + DAYS[d] + ' ' + MEALS[m] + '">' +
+          (past ? '' : '<button type="button" class="dnb' + (nDay(m, d) ? ' on' : '') + '" data-act="dn" data-m="' + m + '" data-d="' + d + '" title="הערה לארוחה הזאת ביום הזה" aria-label="הערה ל' + MEALS[m] + ' ביום ' + DAYS[d] + '">📝</button>') +
           '<span class="was">' + (chg ? (cur || wk.ordered ? 'היה ' : 'שבוע שעבר ') + (base === '' ? '—' : base) : '') + '</span></td>';
       });
       h += '</tr>';
+      var dnl = meals.filter(function (m) { return nDay(m, d) || S.dnOpen === m + d; });
+      if (dnl.length) h += '<tr class="dnr"><td></td><td colspan="' + meals.length + '">' + dnl.map(function (m) {
+        return '<div class="dnx"><span>📝 ' + MEALS[m] + ', ' + DAYS[d] + ':</span><input size="1" data-dn="' + m + d + '" value="' + esc(nDay(m, d)) + '" placeholder="למשל: חלבי בבקשה"' + (past ? ' disabled' : '') + '></div>';
+      }).join('') + '</td></tr>';
     }
     h += '</tbody></table>';
+    h += '<p class="sub" style="margin:6px 0 0">📝 בתוך משבצת = הערה לארוחה הזאת ביום הזה בלבד (למשל "חלבי"). היא מגיעה ישר ללו״ז של המטבח.</p>';
     h += '<label class="f">אלרגיות / רגישויות</label><textarea class="tx" data-k="allergies" placeholder="למשל: צמחוני 5, ללא גלוטן 3">' + esc(S.allergies) + '</textarea>';
     h += '<div class="row2">' + meals.map(function (m) {
-      return '<div><label class="f">הערות לארוחת ' + MEALS[m] + '</label><input class="tx" data-n="' + m + '" value="' + esc(S.notes[m] || '') + '" placeholder="שעה, מיקום, בקשה..."></div>';
+      return '<div><label class="f">הערות לארוחת ' + MEALS[m] + '</label><input class="tx" data-n="' + m + '" value="' + esc(nGen(m)) + '" placeholder="הערה קבועה לכל השבוע (שעה, מיקום...)"></div>';
     }).join('') + '</div>';
     return h + '</section>';
   }
@@ -642,6 +676,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
     if (a === 'switch') { store('inst', ''); B = { view: 'pick', insts: B.insts, unified: true }; S = { lkMail: S.email }; render(); window.scrollTo(0, 0); return; }
     if (a === 'week') return chooseWeek(el.getAttribute('data-w'));
     if (a === 'same') return sameAsLast();
+    if (a === 'dn') { var dm2 = el.getAttribute('data-m'), dd2 = el.getAttribute('data-d'); S.dnOpen = S.dnOpen === dm2 + dd2 && !nDay(dm2, +dd2) ? null : dm2 + dd2; render();
+      var ni2 = app.querySelector('[data-dn="' + dm2 + dd2 + '"]'); if (ni2) ni2.focus(); return; }
     if (a === 'clear') return clearQ();
     if (a === 'spadd') { S.spAdd.push({ day: '', time: '', type: '', desc: '', qty: '' }); S.spDecision = null; render(); var last = app.querySelectorAll('.sp:not(.old)'); if (last.length) last[last.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (a === 'sprm') { S.spAdd.splice(+el.getAttribute('data-i'), 1); if (!S.spAdd.length && S.spDecision === 'done') S.spDecision = 'none'; render(); return; }
@@ -651,11 +687,17 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
     if (a === 'send') return send();
     if (a === 'sendnow') return sendNow();
     if (a === 'prsave') return savePrices();
+    if (a === 'mesend') { var mw = el.getAttribute('data-w'), mt2 = PR.meTo || { me: true };
+      if (!mt2.me && !mt2.drv) { PR.meErr = true; PR.meMsg = 'בחרו למי לשלוח – אליי ו/או לאחראי הנהגים'; render(); return; }
+      PR.meBusy = mw; PR.meMsg = ''; PR.meErr = false; render();
+      var meDone = function (r) { PR.meBusy = null; PR.meMsg = '✓ נשלח' + (r && r.sent ? ' אל ' + r.sent : '') + (r && r.week ? ' – ' + r.week : '') + '. בודקים במייל בעוד רגע.'; render(); };
+      if (IS_DEMO) return setTimeout(function () { meDone({ sent: [mt2.me ? 'office@yafo.org.il' : '', mt2.drv ? 'אחראי הנהגים' : ''].filter(Boolean).join(' ו-'), week: mw === 'cur' ? 'השבוע הנוכחי' : 'שבוע הבא' }); }, 600);
+      call('sendMeSchedule', [B.tok, mw, { me: !!mt2.me, drivers: !!mt2.drv }], meDone, function (e) { PR.meBusy = null; PR.meErr = true; PR.meMsg = (e && e.message) || 'השליחה לא הצליחה'; render(); }); return; }
     if (a === 'plsend' || a === 'plverify' || a === 'plback') return plAct(a);
     if (a === 'prsug') { prSuggest(el.getAttribute('data-id')); render(); return; }
     if (a === 'prsugall') { B.specials.forEach(function (x) { if (x.missing && !PR.vals['sp:' + x.id]) prSuggest(x.id); }); render(); return; }
-    if (a === 'install') { if (INST_EVT) { INST_EVT.prompt(); INST_EVT.userChoice.then(function (c) { if (c.outcome === 'accepted') store('installHidden', '1'); INST_EVT = null; render(); }); } else { S.iosHelp = true; render(); } return; }
-    if (a === 'installno') { store('installHidden', '1'); render(); return; }
+    if (a === 'install') { if (INST_EVT) { INST_EVT.prompt(); INST_EVT.userChoice.then(function (c) { if (c.outcome === 'accepted') store(instKey(), '1'); INST_EVT = null; render(); }); } else { S.iosHelp = true; render(); } return; }
+    if (a === 'installno') { store(instKey(), '1'); render(); return; }
     if (a === 'apst') { var pp = S.picks[+el.getAttribute('data-i')], dn = document.getElementById('dnote'); if (dn) S.dnote = dn.value; pp.st = el.getAttribute('data-v'); pp.ok = pp.st !== 'no'; render();
       if (pp.st !== 'ok') { var ni = app.querySelector('[data-pn="' + el.getAttribute('data-i') + '"]'); if (ni) ni.focus(); } return; }
     if (a === 'approve' || a === 'reject') return decide(a);
@@ -666,6 +708,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
     if (el.hasAttribute('data-pc')) { var pc = S.picks[+el.getAttribute('data-pc')]; pc.ok = el.checked; if (e.type === 'change') render(); return; }
     if (el.hasAttribute('data-pn')) { S.picks[+el.getAttribute('data-pn')].note = el.value; return; }
     if (el.hasAttribute('data-pk')) { var pk = S.picks[+el.getAttribute('data-pk')]; pk.val = pk.it.edit === 'num' ? num(el.value) : el.value; return; }
+    if (el.hasAttribute('data-me')) { if (e.type === 'change') { PR.meTo = PR.meTo || { me: true, drv: false }; PR.meTo[el.getAttribute('data-me')] = el.checked; PR.meMsg = ''; render(); } return; }
     if (el.hasAttribute('data-pr')) { PR.vals[el.getAttribute('data-pr')] = el.value; PR.dirty = true; return; }
     if (el.hasAttribute('data-q')) {
       var key = el.getAttribute('data-q'), m = key.replace(/\d/g, ''), d = +key.replace(/\D/g, '');
@@ -676,7 +719,9 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
       el.nextElementSibling.textContent = chg ? ((S.week === 'cur' || wk.ordered) ? 'היה ' : 'שבוע שעבר ') + (base === '' ? '—' : base) : '';
       refreshLive(); return;
     }
-    if (el.hasAttribute('data-n')) { S.notes[el.getAttribute('data-n')] = el.value; refreshLive(); return; }
+    if (el.hasAttribute('data-n')) { nSetGen(el.getAttribute('data-n'), el.value); refreshLive(); return; }
+    if (el.hasAttribute('data-dn')) { var dk = el.getAttribute('data-dn'), dm = dk.replace(/\d/g, ''), dd = +dk.replace(/\D/g, ''); nSetDay(dm, dd, el.value);
+      var bt = app.querySelector('.dnb[data-m="' + dm + '"][data-d="' + dd + '"]'); if (bt) bt.classList.toggle('on', !!el.value.trim()); refreshLive(); return; }
     if (el.hasAttribute('data-sp')) { var f = el.getAttribute('data-f'); S.spAdd[+el.getAttribute('data-sp')][f] = f === 'qty' ? num(el.value) : f === 'joint' ? el.checked : el.value; refreshLive(); return; }
     if (k === 'evName' || k === 'evPhone') { S[k] = el.value; if (S.errs.ev && k === 'evName') { delete S.errs.ev; el.classList.remove('bad'); } return; }
     if (k === 'email' && e.type === 'change') { S.email = el.value; fillName(); }

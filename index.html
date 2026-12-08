@@ -11,10 +11,11 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="הזמנות מזון">
-<script>/* דף המזכירות (?a=prices) – אפליקציה נפרדת: "מזכירות מטבח" */
-if (/[?&]a=prices(&|$)/.test(location.search)) { document.querySelector('link[rel="manifest"]').href = 'manifest-office.webmanifest';
-  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'מזכירות מטבח'; document.title = 'מזכירות – מטבח מאירים ביפו';
-  document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]').forEach(function (l) { l.href = 'icon-office-192.png'; }); }</script>
+<script>/* "מזכירות מטבח" – אפליקציה נפרדת בתיקייה office/ (עם manifest ואייקון משלה) */
+window.OFFICE = /\/office\/(index\.html)?$/.test(location.pathname);
+if (window.OFFICE) { document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'מזכירות מטבח'; document.title = 'מזכירות – מטבח מאירים ביפו';
+  document.querySelector('meta[name="theme-color"]').content = '#1F4E79'; }
+else if (/[?&]a=prices(&|$)/.test(location.search) && /github\.io$/.test(location.hostname)) location.replace(location.pathname.replace(/[^\/]*$/, '') + 'office/');</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -281,7 +282,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
   var INST_EVT = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST_EVT = e; if (B.view === 'order' || B.view === 'pick') render(); });
   window.addEventListener('appinstalled', function () { store(instKey(), '1'); });
-  function instKey() { return /[?&]a=prices(&|$)/.test(location.search) ? 'installHiddenOffice' : 'installHidden'; }
+  function instKey() { return window.OFFICE || /[?&]a=prices(&|$)/.test(location.search) ? 'installHiddenOffice' : 'installHidden'; }
   function installBanner() {
     if (!HAS_API || store(instKey()) === '1') return '';
     if ((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone) return '';
@@ -914,6 +915,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
   if (HAS_API && !BOOT) {
     // האתר החיצוני: טוענים את הדף מהשרת לפי הקישור (?i= / ?r= / ?a=)
     var q = {}; (location.search || '').replace(/^\?/, '').split('&').forEach(function (kv) { if (!kv) return; var x = kv.split('='); q[decodeURIComponent(x[0])] = decodeURIComponent((x[1] || '').replace(/\+/g, ' ')); });
+    if (window.OFFICE) q.a = 'prices';
     if (q.a === 'prices' && !q.t) q.t = store('ptok') || '';
     B = { view: 'loading' }; S = {}; render();
     call('boot', [q], function (b) { B = b; start(); }, function (e) { B = { view: 'error', msg: (e && e.message) || 'לא הצלחנו לטעון את הדף. נסו שוב.' }; render(); });

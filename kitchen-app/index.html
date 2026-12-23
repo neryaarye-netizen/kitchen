@@ -85,7 +85,7 @@ function api(fn) {
   return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
     .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || 'שגיאה'); return j.data; });
 }
-function fail(e) { S.busy = false; toast('⚠️ ' + (e && e.message || e), 4000); if (/להתחבר מחדש/.test(e && e.message)) { ls('ktok', null); S.boot = { view: 'klogin' }; render(); } else render(); }
+function fail(e) { S.busy = false; toast('⚠️ ' + (e && e.message || e), 4000); if (/להתחבר מחדש/.test(e && e.message)) { ls('ktok', null); ls('kboot', null); S.boot = { view: 'klogin' }; render(); } else render(); }
 
 // ---------- כניסה ----------
 function start() {
@@ -93,18 +93,29 @@ function start() {
   if (k && /^\w{20,}$/.test(k)) { ls('ktok', k); history.replaceState(null, '', location.pathname); }
   S.tok = ls('ktok') || '';
   if (!S.tok) { S.boot = { view: 'klogin' }; render(); return; }
-  render(true);
-  api('kBoot', S.tok).then(function (b) { S.boot = b; if (b.view !== 'kapp') ls('ktok', null); pickTab(); render(); }).catch(fail);
+  var cached = null; try { cached = JSON.parse(ls('kboot') || 'null'); } catch (e) { }
+  if (cached && cached.view === 'kapp') { S.boot = cached; S.syncing = true; pickTab(); render(); } else render(true);
+  api('kBoot', S.tok).then(function (b) { S.syncing = false; setBoot(b); if (b.view !== 'kapp') ls('ktok', null); pickTab(); render(); })
+    .catch(function (e) { S.syncing = false; if (cached) { render(); toast('⚠️ אין חיבור – מוצג המידע האחרון'); } else fail(e); });
+}
+function setBoot(b) { S.boot = b; try { if (b && b.view === 'kapp') { var c = JSON.parse(JSON.stringify(b)); delete c.tok; ls('kboot', JSON.stringify(c)); } else ls('kboot', null); } catch (e) { } }
+// פעולה "אופטימית": המסך מתעדכן מיד, השרת מקבל ברקע
+function bg(promise, okMsg) {
+  S.inflight = (S.inflight || 0) + 1; render();
+  return promise.then(function (b) { S.inflight--; if (b && b.view) setBoot(b); if (okMsg) toast(okMsg); render(); return b; })
+    .catch(function (e) { S.inflight--; toast('⚠️ לא נשמר: ' + (e && e.message || e), 5000); refresh(true); });
 }
 function pickTab() {
   var b = S.boot; if (!b || b.view !== 'kapp') return;
   var r = b.roles || [], kit = r.indexOf('kitchen') >= 0 || r.indexOf('admin') >= 0, drv = r.indexOf('drivers') >= 0 || r.indexOf('admin') >= 0;
   if (!kit && S.tab !== 'hist' && S.tab !== 'more') S.tab = 'drv';
-  if (kit && !b.pending.length && drv && b.drivers.length && S.tab === 'req') S.tab = 'drv';
+  if (kit && !livePending().length && drv && b.drivers.length && S.tab === 'req') S.tab = 'drv';
 }
 function refresh(quiet) {
   if (!S.tok) return;
-  return api('kBoot', S.tok).then(function (b) { S.boot = b; if (b.view !== 'kapp') { ls('ktok', null); } render(); if (!quiet) toast('עודכן ✓', 1200); }).catch(function (e) { if (!quiet) fail(e); });
+  if (S.inflight) return;
+  S.syncing = true; render();
+  return api('kBoot', S.tok).then(function (b) { S.syncing = false; setBoot(b); if (b.view !== 'kapp') { ls('ktok', null); } render(); if (!quiet) toast('עודכן ✓', 1200); }).catch(function (e) { S.syncing = false; render(); if (!quiet) fail(e); });
 }
 
 function render(loading) {
@@ -113,7 +124,7 @@ function render(loading) {
   if (b.view === 'klogin') { $('#app').innerHTML = h + hdr('') + loginView(); bindLogin(); return; }
   var r = b.roles || [], kit = r.indexOf('kitchen') >= 0 || r.indexOf('admin') >= 0, drv = r.indexOf('drivers') >= 0 || r.indexOf('admin') >= 0;
   var tabs = [];
-  if (kit) tabs.push(['req', '📨', 'לאישור', b.pending.length]);
+  if (kit) tabs.push(['req', '📨', 'לאישור', livePending().length]);
   if (drv) tabs.push(['drv', '🚐', 'נהגים', b.drivers.length]);
   if (kit) tabs.push(['price', '💰', 'תמחור', (b.prices && b.prices.list.filter(function (x) { return x.missing; }).length) || 0]);
   if (kit) tabs.push(['shop', '🛒', 'קניות', (b.shop || []).filter(function (x) { return r.indexOf('admin') >= 0 ? x.st === 'חדש' : x.st === 'נקנה'; }).length]);
@@ -121,15 +132,15 @@ function render(loading) {
   tabs.push(['hist', '🕘', 'היסטוריה']);
   if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
   var body = { req: reqView, drv: drvView, price: priceView, shop: shopView, sched: schedView, hist: histView }[S.tab]();
-  $('#app').innerHTML = h + hdr(b.name + ' • ' + roleName(r)) + '<main>' + pushCard() + body + '</main>' +
+  $('#app').innerHTML = h + hdr(b.name + ' • ' + roleName(r)) + '<main>' + installCard() + pushCard() + body + '</main>' +
     '<nav>' + tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '"><b>' + t[1] + '</b>' + t[2] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; }).join('') + '</nav>';
   bind();
-  try { if (navigator.setAppBadge) { var n = (kit ? b.pending.length : 0) + (drv ? b.drivers.length : 0); n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) { }
+  try { if (navigator.setAppBadge) { var n = (kit ? livePending().length : 0) + (drv ? b.drivers.length : 0); n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) { }
 }
 function roleName(r) { return r.indexOf('admin') >= 0 ? 'מזכירות' : r.indexOf('kitchen') >= 0 ? 'מטבח' : 'אחראי נהגים'; }
 function hdr(sub) {
   return '<header><img src="icon-192.png" alt=""><div class="t"><h1>ניהול הזמנות מזון ונסיעות</h1><small>' + esc(sub || 'מטבח מאירים ביפו') + '</small></div>' +
-    (S.boot && S.boot.view === 'kapp' ? '<button data-act="refresh" title="רענון">⟳</button>' : '') + '<button data-act="fb" title="הצעה לשיפור">💡</button></header>';
+    (S.boot && S.boot.view === 'kapp' ? '<button data-act="refresh" title="רענון">' + (S.syncing || S.inflight ? '<span class="spin"></span>' : '⟳') + '</button>' : '') + '<button data-act="fb" title="הצעה לשיפור">💡</button></header>';
 }
 function loginView() {
   var step = S.loginStep || 'phone';
@@ -147,11 +158,37 @@ function bindLogin() {
   document.querySelectorAll('[data-act]').forEach(function (el) { el.onclick = act; });
 }
 
+// ---------- 📲 התקנה ----------
+var INST_EVT = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); INST_EVT = e; if (S.boot) render(); });
+window.addEventListener('appinstalled', function () { ls('kinst', '1'); INST_EVT = null; toast('📲 האפליקציה הותקנה'); if (S.boot) render(); });
+function installCard() {
+  if (standalone() || ls('kinst') === '1' || ls('kinstHide') === '1') return '';
+  if (isIOS()) return '<div class="card push"><b>📲 התקנת האפליקציה באייפון</b><div class="meta">בספארי: לוחצים <b>שיתוף ⬆️</b> ← <b>הוספה למסך הבית</b> ← הוסף. אחר כך פותחים מהאייקון (זה גם מה שמאפשר התראות).</div><div class="row"><button class="btn ghost" data-act="insthide">כבר התקנתי</button></div></div>';
+  if (INST_EVT) return '<div class="card push"><b>📲 התקנת האפליקציה</b><div class="meta">אייקון במסך הבית – נפתח מהר כמו אפליקציה רגילה.</div><div class="row"><button class="btn brand" data-act="install">התקנה</button><button class="btn ghost" data-act="insthide">לא עכשיו</button></div></div>';
+  return '<div class="card push"><b>📲 התקנת האפליקציה</b><div class="meta">בכרום: תפריט <b>⋮</b> למעלה ← <b>"התקנת אפליקציה"</b> / <b>"הוספה למסך הבית"</b>.</div><div class="row"><button class="btn ghost" data-act="insthide">כבר התקנתי</button></div></div>';
+}
+
 // ---------- 🔔 התראות ----------
 function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
 function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone; }
 function pushCard() {
   if (ls('kpush') === 'on' && 'Notification' in window && Notification.permission === 'granted') return '';
+  if (S.pushErr) {
+    var E = S.pushErr, tips = [];
+    if (E.keyOk === false) tips.push('<b>תקלה במפתח ההתראות של המערכת</b> – לשלוח צילום מסך של זה לנריה.');
+    else {
+      tips.push('לכבות <b>VPN</b> / חוסם פרסומות / "חיסכון בנתונים", ולנסות שוב.');
+      if (E.br !== 'כרום') tips.push('הדפדפן כאן: <b>' + E.br + '</b>. עדיף לפתוח את הקישור ב-<b>Google Chrome</b> ולהתקין משם' + (E.br === 'Brave' ? ' (או ב-Brave: הגדרות ← פרטיות ← להפעיל "Use Google services for push messaging")' : '') + '.');
+      tips.push('לעדכן בחנות Play את <b>Chrome</b> ואת <b>Google Play Services</b>.');
+      tips.push('הגדרות הטלפון ← אפליקציות ← Chrome ← התראות: לוודא שמותר, וגם ש"חיסכון בסוללה" לא חוסם את כרום.');
+      if (E.huawei) tips.push('בטלפוני Huawei חדשים אין שירותי גוגל – התראות לא יעבדו. אפשר להיכנס לאפליקציה ולבדוק ידנית.');
+    }
+    return '<div class="card push"><b>⚠️ ההתראות לא הופעלו</b><ul style="margin:8px 0;padding-inline-start:20px;line-height:1.6;font-size:14px">' + tips.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' +
+      '<div class="hint" dir="ltr" style="text-align:left">' + esc(E.msg) + ' | perm=' + esc(E.perm) + ' | key=' + (E.keyOk === null ? '?' : E.keyOk ? 'ok' : 'BAD') + '</div>' +
+      '<div class="row"><button class="btn brand" data-act="pushretry">ניסיון חוזר</button></div></div>';
+  }
+  if (isIOS() && !standalone() && ls('kinstHide') !== '1') return '';
   if (isIOS() && !standalone()) return '<div class="card push"><b>🔔 כדי לקבל התראות באייפון</b><div class="meta">לוחצים על <b>שיתוף ⬆️</b> ← <b>הוספה למסך הבית</b>, ואז פותחים את האפליקציה מהאייקון ומפעילים התראות.</div></div>';
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return '<div class="card push"><b>🔔 הטלפון/הדפדפן הזה לא תומך בהתראות.</b><div class="meta">אפשר להיכנס מכרום (אנדרואיד) או לאחר הוספה למסך הבית (אייפון).</div></div>';
   if ('Notification' in window && Notification.permission === 'denied') return '<div class="card push"><b>🔕 ההתראות חסומות</b><div class="meta">צריך לאשר התראות לאתר בהגדרות הדפדפן/הטלפון, ואז לרענן.</div></div>';
@@ -166,7 +203,23 @@ function enablePush() {
   }).then(function (reg) {
     return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u2u8(S.boot.vapid) }); });
   }).then(function (sub) { return api('kSubscribe', S.tok, sub.toJSON()); })
-    .then(function () { ls('kpush', 'on'); toast('🔔 ההתראות הופעלו'); render(); }).catch(fail);
+    .then(function () { ls('kpush', 'on'); S.pushErr = null; toast('🔔 ההתראות הופעלו'); render(); }).catch(diagPush);
+}
+// כשההפעלה נכשלת – בודקים למה ומציגים הסבר
+function diagPush(e) {
+  var msg = (e && (e.name ? e.name + ': ' : '') + (e.message || '')) || String(e);
+  var keyCheck = (window.crypto && crypto.subtle) ? crypto.subtle.importKey('raw', b64u2u8(S.boot.vapid || ''), { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']).then(function () { return true; }, function () { return false; }) : Promise.resolve(null);
+  keyCheck.then(function (keyOk) {
+    var ua = navigator.userAgent, br = /SamsungBrowser/.test(ua) ? 'הדפדפן של סמסונג' : /Firefox/.test(ua) ? 'פיירפוקס' : (navigator.brave ? 'Brave' : /Chrome/.test(ua) ? 'כרום' : 'דפדפן לא מזוהה');
+    S.pushErr = { msg: msg, keyOk: keyOk, br: br, perm: ('Notification' in window) ? Notification.permission : '?', huawei: /huawei|honor/i.test(ua) };
+    render();
+  });
+}
+function retryPush() {
+  S.pushErr = null; render();
+  navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+    .then(function (s) { return s ? s.unsubscribe() : true; })
+    .then(enablePush, enablePush);
 }
 
 // ---------- 📨 בקשות לאישור ----------
@@ -176,10 +229,13 @@ function itemsTable(r, editable) {
   }).join('') + '</table>';
 }
 function reqHead(r) { return '<div class="inst" style="background:' + esc(r.color) + '">' + esc(r.inst) + '</div><div class="meta">' + esc(r.week) + '<br>ביקש/ה: <b>' + esc(r.who) + '</b> • ' + esc(r.at) + '</div>' + (r.reason ? '<div class="reason">💬 ' + esc(r.reason) + '</div>' : ''); }
+function weekOver(lbl) { var m = /(\d{1,2})\.(\d{1,2})\.(\d{2})\s*,/.exec(String(lbl || '')) || /–\s*(\d{1,2})\.(\d{1,2})\.(\d{2})/.exec(String(lbl || '')); if (!m) return false; var end = new Date(2000 + +m[3], +m[2] - 1, +m[1], 23, 59); return end < new Date(); }
+function livePending() { return (S.boot.pending || []).filter(function (r) { return !weekOver(r.week); }); }
 function reqView() {
-  var L = S.boot.pending;
-  if (!L.length) return '<h2>בקשות שינוי לאישור</h2><div class="card empty"><b>✓</b>אין בקשות שמחכות לאישור</div>';
-  return '<h2>בקשות שינוי לאישור (' + L.length + ')</h2>' + L.map(function (r) {
+  var L = livePending(), old = S.boot.pending.length - L.length;
+  var oldNote = old ? '<div class="hint" style="margin:-4px 4px 10px">' + old + ' בקשות ישנות לשבועות שכבר עברו הוסתרו.</div>' : '';
+  if (!L.length) return '<h2>בקשות שינוי לאישור</h2>' + oldNote + '<div class="card empty"><b>✓</b>אין בקשות שמחכות לאישור</div>';
+  return '<h2>בקשות שינוי לאישור (' + L.length + ')</h2>' + oldNote + L.map(function (r) {
     return '<div class="card">' + reqHead(r) + itemsTable(r, true) +
       '<textarea id="note-' + r.id + '" placeholder="הערה למבקש (לא חובה)"></textarea>' +
       '<div class="row"><button class="btn ok" data-act="approve" data-id="' + r.id + '">✓ אישור</button><button class="btn no" data-act="reject" data-id="' + r.id + '">✗ לא מאשרים</button></div>' +
@@ -192,8 +248,9 @@ function decide(id, approve) {
   if (approve && !any) { toast('לא סומנה אף שורה – אם לא מאשרים, לוחצים "לא מאשרים"'); return; }
   var note = ($('#note-' + id) || {}).value || '';
   if (!approve && !confirm('לדחות את הבקשה? המבקש יקבל מייל.')) return;
-  S.busy = true; render();
-  api('kDecide', S.tok, id, approve ? 'approve' : 'reject', note, picks).then(function (b) { S.busy = false; S.boot = b; toast(approve ? '✓ אושר – הטבלה עודכנה' : 'הבקשה נדחתה'); render(); }).catch(fail);
+  S.boot.pending = S.boot.pending.filter(function (r) { return r.id !== id; });
+  toast(approve ? '✓ אושר' : 'נדחה', 1500); render();
+  bg(api('kDecide', S.tok, id, approve ? 'approve' : 'reject', note, picks), approve ? '✓ האישור נשמר – הטבלה עודכנה' : '✓ הדחייה נשמרה');
 }
 
 // ---------- 🚐 נהגים ----------
@@ -224,8 +281,9 @@ function savePrices() {
   var L = S.boot.prices.list, out = [];
   document.querySelectorAll('[data-price]').forEach(function (inp) { var x = L[+inp.getAttribute('data-price')], v = inp.value.trim(); if (String(v) !== String(x.price)) out.push({ id: x.id, price: v }); });
   if (!out.length) { toast('לא שונה אף מחיר'); return; }
-  S.busy = true;
-  api('kSavePrices', S.tok, out).then(function (b) { S.busy = false; S.boot = b; toast('💾 נשמרו ' + b.saved + ' מחירים'); render(); }).catch(fail);
+  out.forEach(function (o) { L.forEach(function (x) { if (x.id === o.id) { x.price = o.price; x.missing = !(+o.price > 0); } }); });
+  render();
+  bg(api('kSavePrices', S.tok, out), '💾 נשמרו ' + out.length + ' מחירים');
 }
 
 // ---------- 🛒 קניות ----------
@@ -250,8 +308,10 @@ function shopSend() {
   var items = [], whats = document.querySelectorAll('[data-sh="what"]'), qtys = document.querySelectorAll('[data-sh="qty"]'), when = $('#shwhen').value, note = $('#shnote').value;
   whats.forEach(function (w, i) { if (w.value.trim()) items.push({ what: w.value.trim(), qty: qtys[i].value.trim(), when: when, note: note }); });
   if (!items.length) return toast('כתבו מה צריך לקנות');
-  S.busy = true;
-  api('kShopAdd', S.tok, items).then(function (b) { S.busy = false; S.boot = b; S.shopRows = 1; toast('🛒 נשלח לאתי'); render(); }).catch(fail);
+  var now = new Date(), at = now.getDate() + '.' + (now.getMonth() + 1) + ' ' + now.toTimeString().slice(0, 5);
+  S.boot.shop = items.map(function (x) { return { id: 'tmp' + Math.random(), what: x.what, qty: x.qty, when: x.when, note: x.note, who: S.boot.name, at: at, st: 'שולח…', by: '', upd: '' }; }).concat(S.boot.shop || []);
+  S.shopRows = 1; render();
+  bg(api('kShopAdd', S.tok, items), '🛒 נשלח לאתי');
 }
 
 // ---------- 🖨️ לו"ז ----------
@@ -322,18 +382,21 @@ function feedback() {
 // ---------- אירועים ----------
 function act(e) {
   var el = e.currentTarget, a = el.getAttribute('data-act'), id = el.getAttribute('data-id');
-  if (S.busy && a !== 'fb') return;
+  if (S.busy && /^(sendcode|verify|phlogin)$/.test(a)) return;
   if (a === 'refresh') return refresh();
   if (a === 'fb') return feedback();
+  if (a === 'install') { if (!INST_EVT) return; INST_EVT.prompt(); return INST_EVT.userChoice.then(function (c) { if (c.outcome === 'accepted') ls('kinst', '1'); INST_EVT = null; render(); }); }
+  if (a === 'insthide') { ls('kinstHide', '1'); return render(); }
   if (a === 'push') return enablePush();
+  if (a === 'pushretry') return retryPush();
   if (a === 'approve') return decide(id, true);
   if (a === 'reject') return decide(id, false);
-  if (a === 'ack') { S.busy = true; el.disabled = true; return api('kAck', S.tok, id, ($('#dn-' + id) || {}).value || '').then(function (b) { S.busy = false; S.boot = b; toast('✓ תודה! המטבח יקבל עדכון'); render(); }).catch(fail); }
+  if (a === 'ack') { var dn = ($('#dn-' + id) || {}).value || ''; S.boot.drivers = S.boot.drivers.filter(function (r) { return r.id !== id; }); render(); return bg(api('kAck', S.tok, id, dn), '✓ תודה! המטבח יקבל עדכון'); }
   if (a === 'saveprices') return savePrices();
   if (a === 'shmore') { var keep = [].map.call(document.querySelectorAll('[data-sh]'), function (x) { return x.value; }), w0 = $('#shwhen').value, n0 = $('#shnote').value; S.shopRows++; render();
     document.querySelectorAll('[data-sh]').forEach(function (x, i) { if (keep[i] != null) x.value = keep[i]; }); $('#shwhen').value = w0; $('#shnote').value = n0; var all = document.querySelectorAll('[data-sh="what"]'); all[all.length - 1].focus(); return; }
   if (a === 'shsend') return shopSend();
-  if (a === 'shst') { S.busy = true; return api('kShopSet', S.tok, id, el.getAttribute('data-st')).then(function (b) { S.busy = false; S.boot = b; toast('עודכן ✓'); render(); }).catch(fail); }
+  if (a === 'shst') { var st = el.getAttribute('data-st'); (S.boot.shop || []).forEach(function (x) { if (x.id === id) { x.st = st; x.by = S.boot.name; } }); render(); return bg(api('kShopSet', S.tok, id, st), 'עודכן ✓'); }
   if (a === 'print') return schedule(true);
   if (a === 'img') return schedule(false);
   if (a === 'share') return share();
@@ -347,11 +410,11 @@ function act(e) {
   if (a === 'phlogin') {
     var ph = ($('#ph').value || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return toast('כתבו מספר טלפון מלא');
     el.disabled = true; ls('kph', ph);
-    return api('kPhoneLogin', ph).then(function (b) { S.tok = b.tok; ls('ktok', b.tok); S.boot = b; pickTab(); render(); toast('שלום ' + (b.name || '') + ' 👋'); }).catch(function (x) { el.disabled = false; toast('⚠️ ' + x.message, 4500); });
+    return api('kPhoneLogin', ph).then(function (b) { S.tok = b.tok; ls('ktok', b.tok); setBoot(b); pickTab(); render(); toast('שלום ' + (b.name || '') + ' 👋'); }).catch(function (x) { el.disabled = false; toast('⚠️ ' + x.message, 4500); });
   }
   if (a === 'verify') {
     el.disabled = true;
-    return api('kVerify', S.loginEmail, $('#code').value).then(function (b) { S.tok = b.tok; ls('ktok', b.tok); S.boot = b; S.loginStep = 'phone'; pickTab(); render(); }).catch(function (x) { el.disabled = false; toast('⚠️ ' + x.message, 4000); });
+    return api('kVerify', S.loginEmail, $('#code').value).then(function (b) { S.tok = b.tok; ls('ktok', b.tok); setBoot(b); S.loginStep = 'phone'; pickTab(); render(); }).catch(function (x) { el.disabled = false; toast('⚠️ ' + x.message, 4000); });
   }
 }
 function bind() {

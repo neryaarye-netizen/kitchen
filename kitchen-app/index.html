@@ -66,6 +66,17 @@ nav button.on{color:var(--brand);font-weight:800}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 .modal .card{width:100%;max-width:560px;border-radius:18px 18px 0 0;margin:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 label.l{display:block;font-weight:700;margin:10px 0 6px}
+.days{display:flex;gap:4px;margin:0 0 6px;overflow-x:auto}
+.days button{flex:1;min-width:44px;border:1.5px solid #E6DDD1;background:#fff;border-radius:12px;padding:6px 2px;font:inherit;color:var(--ink)}
+.days button b{display:block;font-size:17px}.days button small{display:block;font-size:10.5px;color:var(--mut)}
+.days button.today{border-color:#F59E0B}.days button.on{background:var(--brand);border-color:var(--brand);color:#fff}.days button.on small{color:#FDE7C7}
+.dcard{padding:0 14px 6px}.dcard .inst{margin:0 -14px 4px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.dcard.off{background:#E9E9E9;box-shadow:none}.dcard.off .inst{background:#D9D9D9!important;color:#777}.dcard.off .mrow{color:#888}
+.alg{background:#C62828;color:#fff;border-radius:8px;padding:2px 8px;font-size:12.5px;font-weight:700}
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid #F0E9DF;font-size:16px}
+.mrow small{color:var(--mut);font-weight:400;font-size:13px}.mrow b{font-size:22px}
+.dn{background:#FFF8DC;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:14px}
+.spi{background:#FDE7C7;border-right:4px solid #F59E0B;border-radius:8px;padding:7px 10px;margin:6px 0;font-size:14.5px}
 .demo{background:#1F4E79;color:#fff;text-align:center;font-size:13px;padding:6px}
 </style>
 </head>
@@ -113,6 +124,7 @@ function pickTab() {
 }
 function refresh(quiet) {
   if (!S.tok) return;
+  if (S.tab === 'sched') loadSched(S.sd.which, true);
   if (S.inflight) return;
   S.syncing = true; render();
   return api('kBoot', S.tok).then(function (b) { S.syncing = false; setBoot(b); if (b.view !== 'kapp') { ls('ktok', null); } render(); if (!quiet) toast('עודכן ✓', 1200); }).catch(function (e) { S.syncing = false; render(); if (!quiet) fail(e); });
@@ -128,7 +140,7 @@ function render(loading) {
   if (drv) tabs.push(['drv', '🚐', 'נהגים', b.drivers.length]);
   if (kit) tabs.push(['price', '💰', 'תמחור', (b.prices && b.prices.list.filter(function (x) { return x.missing; }).length) || 0]);
   if (kit) tabs.push(['shop', '🛒', 'קניות', (b.shop || []).filter(function (x) { return r.indexOf('admin') >= 0 ? x.st === 'חדש' : x.st === 'נקנה'; }).length]);
-  if (kit) tabs.push(['sched', '🖨️', 'לו״ז']);
+  tabs.push(['sched', '📅', 'לו״ז']);
   tabs.push(['hist', '🕘', 'היסטוריה']);
   if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
   var body = { req: reqView, drv: drvView, price: priceView, shop: shopView, sched: schedView, hist: histView }[S.tab]();
@@ -267,23 +279,31 @@ function drvView() {
 
 // ---------- 💰 תמחור ----------
 function guess(x) { var g = (S.boot.prices.guide || []).find(function (e) { return e.type && (x.typ.indexOf(e.type) >= 0 || e.type.indexOf(x.typ) >= 0); }); return g && g.price ? g : null; }
-function priceView() {
-  var P = S.boot.prices, L = P ? P.list : [];
-  if (!L.length) return '<h2>תמחור הזמנות מיוחדות</h2><div class="card empty"><b>✓</b>אין הזמנות מיוחדות לתמחור</div>';
-  var miss = L.filter(function (x) { return x.missing; }).length;
-  return '<h2>תמחור הזמנות מיוחדות</h2><div class="meta" style="margin:-4px 4px 10px">' + (miss ? '<b style="color:#B45309">' + miss + ' עוד בלי מחיר</b> • ' : '') + 'המחיר הוא לכל ההזמנה (סה״כ ₪).</div>' + L.map(function (x, i) {
-    var g = guess(x);
-    return '<div class="card" style="' + (x.missing ? 'border-right:5px solid #F59E0B' : '') + '"><div class="meta">' + esc(x.week) + ' • יום ' + esc(x.day) + '</div><b>' + esc(x.inst) + '</b><div style="margin-top:4px">' + esc(x.typ) + (x.desc ? ' – ' + esc(x.desc) : '') + (x.qty !== '' ? ' <b>× ' + esc(x.qty) + '</b>' : '') + '</div>' +
-      '<div class="price"><input inputmode="decimal" data-price="' + i + '" value="' + esc(x.price) + '" placeholder="₪"><span class="hint">' + (g ? 'הצעה: ' + g.price + ' ₪' + (g.unit ? ' ל' + esc(g.unit) : '') : '') + '</span></div></div>';
-  }).join('') + '<div class="row" style="position:sticky;bottom:78px"><button class="btn brand" data-act="saveprices">💾 שמירת המחירים</button></div>';
+function priceCard(x, edit) {
+  var g = guess(x), id = esc(x.id);
+  return '<div class="card" data-pcard="' + id + '" style="' + (edit ? '' : 'border-right:5px solid #F59E0B') + '"><div class="meta">' + esc(x.week) + ' • יום ' + esc(x.day) + '</div><b>' + esc(x.inst) + '</b><div style="margin-top:4px">' + esc(x.typ) + (x.desc ? ' – ' + esc(x.desc) : '') + (x.qty !== '' ? ' <b>× ' + esc(x.qty) + '</b>' : '') + '</div>' +
+    '<div class="price"><input inputmode="decimal" data-pin="' + id + '" value="' + esc(x.price) + '" placeholder="₪ סה״כ"><button class="btn ok" style="flex:0 0 auto;padding:12px 16px" data-act="p1" data-id="' + id + '">✓ ' + (edit ? 'עדכון' : 'אישור') + '</button></div>' +
+    (g ? '<div class="hint" style="margin-top:6px">הצעה: ' + g.price + ' ₪' + (g.unit ? ' ל' + esc(g.unit) : '') + (x.qty && +x.qty > 1 ? ' → סה״כ ' + Math.round(g.price * x.qty) + ' ₪' : '') + '</div>' : '') + '</div>';
 }
-function savePrices() {
-  var L = S.boot.prices.list, out = [];
-  document.querySelectorAll('[data-price]').forEach(function (inp) { var x = L[+inp.getAttribute('data-price')], v = inp.value.trim(); if (String(v) !== String(x.price)) out.push({ id: x.id, price: v }); });
-  if (!out.length) { toast('לא שונה אף מחיר'); return; }
-  out.forEach(function (o) { L.forEach(function (x) { if (x.id === o.id) { x.price = o.price; x.missing = !(+o.price > 0); } }); });
-  render();
-  bg(api('kSavePrices', S.tok, out), '💾 נשמרו ' + out.length + ' מחירים');
+function priceView() {
+  var P = S.boot.prices, L = P ? P.list : [], miss = L.filter(function (x) { return x.missing; }), done = L.filter(function (x) { return !x.missing; });
+  var h = '<h2>תמחור הזמנות מיוחדות' + (miss.length ? ' (' + miss.length + ')' : '') + '</h2>';
+  h += miss.length ? '<div class="meta" style="margin:-4px 4px 10px">כותבים מחיר (סה״כ ₪ לכל ההזמנה) ולוחצים <b>✓ אישור</b> – השורה נשמרת ויורדת מהרשימה.</div>' + miss.map(function (x) { return priceCard(x, false); }).join('')
+    : '<div class="card empty"><b>✓</b>לכל ההזמנות יש מחיר</div>';
+  if (done.length) h += '<div class="row"><button class="btn ghost" data-act="pdone">' + (S.showDone ? '▲ להסתיר' : '▼ להציג') + ' מחירים שכבר נקבעו (' + done.length + ')</button></div>' +
+    (S.showDone ? '<div style="margin-top:10px">' + done.map(function (x) { return priceCard(x, true); }).join('') + '</div>' : '');
+  return h;
+}
+function savePrice1(id) {
+  var L = S.boot.prices.list, x = L.filter(function (y) { return y.id === id; })[0], inp = document.querySelector('[data-pin="' + CSS.escape(id) + '"]');
+  if (!x || !inp) return;
+  var v = inp.value.replace(/[^\d.]/g, '');
+  if (!v || !(+v > 0)) { inp.focus(); return toast('כתבו מחיר במספרים'); }
+  var card = document.querySelector('[data-pcard="' + CSS.escape(id) + '"]');
+  if (card) { card.style.transition = 'opacity .25s'; card.style.opacity = '0.3'; }
+  x.price = +v; x.missing = false;
+  setTimeout(render, 250);
+  bg(api('kSavePrices', S.tok, [{ id: id, price: v }]), '💾 נשמר: ' + v + ' ₪ – ' + x.inst);
 }
 
 // ---------- 🛒 קניות ----------
@@ -314,16 +334,68 @@ function shopSend() {
   bg(api('kShopAdd', S.tok, items), '🛒 נשלח לאתי');
 }
 
-// ---------- 🖨️ לו"ז ----------
+// ---------- 📅 לו"ז לפי ימים ----------
+var DAYN = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+S.sd = { which: 'cur', day: null, data: {}, loading: false };
+function loadSched(which, force) {
+  var sd = S.sd;
+  if (!force && sd.data[which]) return;
+  if (!sd.data[which]) { try { var c = JSON.parse(ls('ksched_' + which) || 'null'); if (c) sd.data[which] = c; } catch (e) { } }
+  sd.loading = true; render();
+  api('kSched', S.tok, which).then(function (r) { sd.loading = false; sd.data[which] = r; try { ls('ksched_' + which, JSON.stringify(r)); } catch (e) { } render(); })
+    .catch(function (e) { sd.loading = false; render(); toast('⚠️ ' + (e && e.message || e)); });
+}
 function schedView() {
-  var w = S.boot.weeks || {}, s = S.sched;
-  if (s.which === 'next' && !w.next) s.which = 'cur';
-  return '<h2>הלו״ז המעודכן</h2><div class="card">' +
-    '<div class="seg"><button data-wk="cur" class="' + (s.which === 'cur' ? 'on' : '') + '">השבוע</button>' + (w.next ? '<button data-wk="next" class="' + (s.which === 'next' ? 'on' : '') + '">שבוע הבא</button>' : '') + '</div>' +
-    '<div class="meta">' + esc(s.which === 'next' ? w.next : w.cur) + '</div>' +
-    '<div class="row"><button class="btn brand" data-act="print"' + (s.loading ? ' disabled' : '') + '>🖨️ שליחה למזכירות להדפסה</button></div>' +
-    '<div class="row"><button class="btn ghost" data-act="img"' + (s.loading ? ' disabled' : '') + '>🖼️ רק תמונה לוואטסאפ</button></div>' +
-    '<div class="hint" style="margin-top:8px">בשני המקרים מקבלים כאן תמונה של הלו״ז לפי ההזמנות כרגע, מוכנה לשליחה בוואטסאפ. "להדפסה" שולח לאתי גם PDF בגודל A3 ו-A4.</div></div>' +
+  var sd = S.sd, w = S.boot.weeks || {}, s = S.sched;
+  if (sd.which === 'next' && !w.next) sd.which = 'cur';
+  if (sd.day === null) sd.day = sd.which === 'cur' ? Math.min(new Date().getDay(), 6) : 0;
+  var D = sd.data[sd.which];
+  if (!D && !sd.loading) setTimeout(function () { loadSched(sd.which); }, 0);
+  var h = '<div class="seg"><button data-sw="cur" class="' + (sd.which === 'cur' ? 'on' : '') + '">השבוע</button>' + (w.next ? '<button data-sw="next" class="' + (sd.which === 'next' ? 'on' : '') + '">שבוע הבא</button>' : '') + '</div>';
+  h += '<div class="days">' + DAYN.map(function (n, i) {
+    var dt = D && D.head ? String(D.head[i] || '').split('|')[0].trim() : '';
+    var today = sd.which === 'cur' && i === new Date().getDay();
+    return '<button data-sd="' + i + '" class="' + (sd.day === i ? 'on' : '') + (today ? ' today' : '') + '"><b>' + ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'][i] + '</b><small>' + esc(dt) + '</small></button>';
+  }).join('') + '</div>';
+  if (!D) return '<h2>הלו״ז לפי ימים</h2>' + h + '<div class="card empty"><span class="spin dk"></span><br><br>טוען…</div>' + schedTools();
+  if (D.none) return '<h2>הלו״ז לפי ימים</h2>' + h + '<div class="card empty">עוד אין גיליון לשבוע הזה</div>' + schedTools();
+  var d = sd.day, head = String(D.head && D.head[d] || ''), hol = head.split('\n').slice(1).join(' ');
+  h += '<div class="meta" style="margin:2px 4px 10px">יום ' + DAYN[d] + ' • ' + esc(head.split('\n')[0].replace('|', '•')) + (hol ? ' • <b style="color:#B45309">' + esc(hol) + '</b>' : '') + (sd.loading ? ' <span class="spin dk" style="width:12px;height:12px;border-width:2px"></span>' : '') + '</div>';
+  if (d === 6) {
+    h += D.blocks.map(function (b) {
+      var sb = b.shab || {}, on = sb.state && sb.state !== 'no' && sb.state !== 'none';
+      return '<div class="card dcard' + (on ? '' : ' off') + '"><div class="inst" style="background:' + esc(b.color) + '">' + esc(b.inst) + (b.allergies ? '<span class="alg">⚠ ' + esc(b.allergies) + '</span>' : '') + '</div>' +
+        '<div class="mrow"><span>🕯️ שבת</span><b style="font-size:17px">' + (on ? esc(sb.label || 'יש שבת') : 'אין שבת') + '</b></div></div>';
+    }).join('');
+  } else {
+    var tot = {};
+    var cards = D.blocks.map(function (b) {
+      var rows = b.meals.filter(function (m) { return m.vals[d] !== '' || (m.dn[d] || []).length; }).map(function (m) {
+        if (m.vals[d] !== '') tot[m.meal] = (tot[m.meal] || 0) + (+m.vals[d] || 0);
+        return '<div class="mrow"><span>' + esc(m.meal) + (m.time ? ' <small>' + esc(m.time) + '</small>' : '') + '</span><b>' + (m.vals[d] === '' ? '—' : esc(m.vals[d])) + '</b></div>' +
+          (m.dn[d] || []).map(function (t) { return '<div class="dn">📝 ' + esc(t) + '</div>'; }).join('');
+      }).join('');
+      var oth = (b.other[d] || []).map(function (x) {
+        return x.sp ? '<div class="spi">⭐ ' + (x.time ? '<b>' + esc(x.time) + '</b> · ' : '') + esc(x.what) + (x.qty !== '' ? ' <b>× ' + esc(x.qty) + '</b>' : '') + (x.joint ? ' <small>(משותף)</small>' : '') + (x.note ? '<br><small>' + esc(x.note) + '</small>' : '') + '</div>' : '<div class="dn">📝 ' + esc(x.text) + '</div>';
+      }).join('');
+      var empty = !rows && !oth;
+      return { empty: empty, html: '<div class="card dcard' + (empty ? ' off' : '') + '"><div class="inst" style="background:' + esc(b.color) + '">' + esc(b.inst) + (b.allergies && !empty ? '<span class="alg">⚠ ' + esc(b.allergies) + '</span>' : '') + '</div>' +
+        (empty ? '<div class="mrow"><span>אין כלום היום</span></div>' : rows + oth + (b.gen && b.gen.length ? '<div class="dn">💬 ' + esc(b.gen.join(' | ')) + '</div>' : '')) + '</div>' };
+    });
+    var tk = Object.keys(tot);
+    if (tk.length) h += '<div class="card" style="padding:10px 14px;background:#1F4E79;color:#fff"><b>סה״כ מנות היום:</b> ' + tk.map(function (k) { return k + ' <b>' + tot[k] + '</b>'; }).join(' · ') + '</div>';
+    h += cards.filter(function (c) { return !c.empty; }).map(function (c) { return c.html; }).join('') + cards.filter(function (c) { return c.empty; }).map(function (c) { return c.html; }).join('');
+  }
+  return '<h2>הלו״ז לפי ימים</h2>' + h + schedTools();
+}
+function schedTools() {
+  var w = S.boot.weeks || {}, s = S.sched, k = (S.boot.roles || []).some(function (r) { return r === 'kitchen' || r === 'admin'; });
+  if (!k) return '';
+  s.which = S.sd.which;
+  return '<h2 style="margin-top:18px">תמונה / הדפסה</h2><div class="card">' +
+    '<div class="row" style="margin-top:0"><button class="btn brand" data-act="print"' + (s.loading ? ' disabled' : '') + '>🖨️ שליחה למזכירות להדפסה</button></div>' +
+    '<div class="row"><button class="btn ghost" data-act="img"' + (s.loading ? ' disabled' : '') + '>🖼️ תמונה של כל השבוע לוואטסאפ</button></div>' +
+    '<div class="hint" style="margin-top:8px">של ' + esc(s.which === 'next' ? 'שבוע הבא' : 'השבוע') + '. "להדפסה" שולח לאתי PDF בגודל A3 ו-A4, ובשני המקרים מתקבלת כאן תמונה.</div></div>' +
     (s.loading ? '<div class="card empty"><span class="spin dk"></span><br><br>מכין את הלו״ז… (בערך 15–30 שניות)</div>' : '') +
     (s.img ? '<div class="card">' + (s.printed ? '<div class="chip c-ok">✓ נשלח לאתי להדפסה</div>' : '') +
       '<img class="shot" src="' + s.img + '" alt="לו״ז"><div class="row"><button class="btn wa" data-act="share">📲 שליחה בוואטסאפ</button><a class="btn ghost" style="text-align:center;text-decoration:none" download="' + esc(s.name) + '" href="' + s.img + '">⬇️ שמירה</a></div></div>' : '');
@@ -392,7 +464,8 @@ function act(e) {
   if (a === 'approve') return decide(id, true);
   if (a === 'reject') return decide(id, false);
   if (a === 'ack') { var dn = ($('#dn-' + id) || {}).value || ''; S.boot.drivers = S.boot.drivers.filter(function (r) { return r.id !== id; }); render(); return bg(api('kAck', S.tok, id, dn), '✓ תודה! המטבח יקבל עדכון'); }
-  if (a === 'saveprices') return savePrices();
+  if (a === 'p1') return savePrice1(id);
+  if (a === 'pdone') { S.showDone = !S.showDone; return render(); }
   if (a === 'shmore') { var keep = [].map.call(document.querySelectorAll('[data-sh]'), function (x) { return x.value; }), w0 = $('#shwhen').value, n0 = $('#shnote').value; S.shopRows++; render();
     document.querySelectorAll('[data-sh]').forEach(function (x, i) { if (keep[i] != null) x.value = keep[i]; }); $('#shwhen').value = w0; $('#shnote').value = n0; var all = document.querySelectorAll('[data-sh="what"]'); all[all.length - 1].focus(); return; }
   if (a === 'shsend') return shopSend();
@@ -419,8 +492,9 @@ function act(e) {
 }
 function bind() {
   document.querySelectorAll('[data-act]').forEach(function (el) { el.onclick = act; });
-  document.querySelectorAll('[data-tab]').forEach(function (el) { el.onclick = function () { S.tab = el.getAttribute('data-tab'); render(); scrollTo(0, 0); }; });
-  document.querySelectorAll('[data-wk]').forEach(function (el) { el.onclick = function () { S.sched.which = el.getAttribute('data-wk'); S.sched.img = ''; render(); }; });
+  document.querySelectorAll('[data-tab]').forEach(function (el) { el.onclick = function () { S.tab = el.getAttribute('data-tab'); render(); scrollTo(0, 0); if (S.tab === 'sched') loadSched(S.sd.which, true); }; });
+  document.querySelectorAll('[data-sw]').forEach(function (el) { el.onclick = function () { var w = el.getAttribute('data-sw'); if (S.sd.which !== w) { S.sd.which = w; S.sd.day = w === 'cur' ? Math.min(new Date().getDay(), 6) : 0; S.sched.img = ''; } render(); loadSched(w, true); }; });
+  document.querySelectorAll('[data-sd]').forEach(function (el) { el.onclick = function () { S.sd.day = +el.getAttribute('data-sd'); render(); }; });
 }
 document.addEventListener('visibilitychange', function () { if (!document.hidden && S.boot && S.boot.view === 'kapp') refresh(true); });
 if ('serviceWorker' in navigator && !IS_DEMO) {
@@ -446,8 +520,9 @@ function DEMO(fn, a) {
   if (fn === 'kBoot' || fn === 'kVerify' || fn === 'kPhoneLogin') return Object.assign(base, { tok: 'demo00000000000000000000' });
   if (fn === 'kDecide') { base.pending = base.pending.filter(function (r) { return r.id !== a[1]; }); return base; }
   if (fn === 'kAck') { base.drivers = []; return base; }
+  if (fn === 'kSched') return {"which":"cur","week":"29.11.26 – 5.12.26, פרשת וישב","sun":1795903200000,"head":["29.11 | י\"ט כסלו","30.11 | כ' כסלו","1.12 | כ\"א כסלו","2.12 | כ\"ב כסלו","3.12 | כ\"ג כסלו","4.12 | כ\"ד כסלו","5.12 | כ\"ה כסלו\nחנוכה 1"],"blocks":[{"k":"Y","inst":"ישיבת יפו","color":"#D9EAD3","allergies":"צמחוני 5, גלוטן 3","gen":[],"meals":[{"meal":"בוקר","time":"","vals":[80,100,100,100,100,50],"dn":[[],[],[],[],[],[]]},{"meal":"צהריים","time":"","vals":[160,190,190,190,150,80],"dn":[[],[],[],[],[],[]]},{"meal":"ערב","time":"","vals":[170,170,170,170,100,""],"dn":[[],[],[],[],[],[]]}],"other":[[{"sp":1,"time":"18:00","what":"מאפים פשוטים","qty":100,"joint":false,"note":""}],[],[],[{"sp":1,"time":"13:15","what":"צהרי איתה בישיבה- ארוחה מכבדת עם הגשה לשולחן","qty":"","joint":false,"note":""}],[],[]],"shab":{"state":"est","label":"יש שבת – צפי ~80 (טרם סופי)","n":80}},{"k":"S","inst":"מכינת שילובים יפו (הרב קוסטה)","color":"#D0E0E3","allergies":"צמחוני 1","gen":[],"meals":[{"meal":"צהריים","time":"","vals":[140,150,"",23,23,""],"dn":[[],[],[],[],[],[]]}],"other":[[{"sp":1,"time":"","what":"26 ק\"ג המבורגרים 25 ק''ג בשר טחון 26 ק\"ג חזה עוף לשניצל 240 כיכרות לחם  400 פיתות 150 לחמניות המבורגר 60 חבילות פסטרמה","qty":"","joint":false,"note":""}],[{"sp":1,"time":"","what":"ארוחה מיוחדת – 140 מנות המבורגר","qty":140,"joint":false,"note":"סוכם עם המטבח"}],[{"sp":1,"time":"8:00","what":"טיול / פיקניק – סמינריון הזמנתי פרודוקטים מול רועי","qty":"","joint":false,"note":""}],[{"sp":1,"time":"8:00","what":"טיול / פיקניק – סמינריון הזמנתי פרודוקטים מול רועי","qty":"","joint":false,"note":""}],[{"sp":1,"time":"8:00","what":"טיול / פיקניק – סמינריון הזמנתי פרודוקטים מול רועי","qty":"","joint":false,"note":""}],[]],"shab":{"state":"est","label":"יש שבת – צפי ~140 (טרם סופי)","n":140}},{"k":"A","inst":"מכינת ארזי הלבנון (הרב שרון)","color":"#CFE2F3","allergies":"","gen":["בוקר: כמה שיותר מוקדם בבקשה. הכי מאוחר 8:30"],"meals":[{"meal":"בוקר","time":"8:30","vals":["",35,35,35,35,""],"dn":[[],[],[],[],[],[]]},{"meal":"ערב","time":"17:00","vals":["",35,35,35,"",""],"dn":[[],[],[],[],[],[]]}],"other":[[],[],[],[],[],[]],"shab":{"state":"no","label":"אין שבת","n":0}},{"k":"MS","inst":"מדרשת שילוב","color":"#EAD1DC","allergies":"רגישות לחלב 3, רגישה לשומשום ובוטנים 1","gen":[],"meals":[{"meal":"ערב","time":"18:00","vals":[80,85,"",80,"",""],"dn":[[],[],[],[],[],[]]}],"other":[[{"sp":1,"time":"8:30","what":"מגשי ירקות וגבינות ומטבלים לטובת כנס מדרשות שמתקיים במדרשה 60 איש","qty":1,"joint":false,"note":""}],[],[],[{"sp":1,"time":"13:00","what":"סופגניות","qty":60,"joint":false,"note":""}],[{"sp":1,"time":"8:30","what":"סופגניות","qty":60,"joint":false,"note":""},{"sp":1,"time":"9:00","what":"מגש ירקות וגבינות – תוכנית הוראה – מגשי ירקות, גבינות וקרקרים ל-45 איש","qty":1,"joint":true,"note":""},{"sp":1,"time":"13:30","what":"סופגניות","qty":120,"joint":false,"note":""},{"sp":1,"time":"16:00","what":"מגשי ירקות, גבינות, מטבלים קרקרים סלטים מפנקים לטובת יום עיון לחנוכה לבוגרות המדרשה משעור כ150 בנות","qty":1,"joint":false,"note":""}],[]],"shab":{"state":"no","label":"אין שבת","n":0}},{"k":"MM","inst":"מדרשה מלאה","color":"#D9D2E9","allergies":"גלוטן 1, צמחוני 1, חלב 1","gen":[],"meals":[{"meal":"צהריים","time":"12:00","vals":["",50,50,"","",""],"dn":[[],[],["+20 חלב"],[],[],[]]},{"meal":"ערב","time":"18:00","vals":[50,"","","","",""],"dn":[["ערב קלה"],[],[],[],[],[]]}],"other":[[{"text":"צהריים: יש כנס בראשון במדרשה לכן אני מזמין להם פאלפל תוכלו להכין בבקשה משהו לאלרגיות?"},{"text":"צהריים: +20 חלב"}],[],[],[],[],[]],"shab":{"state":"no","label":"אין שבת","n":0}}]};
   if (fn === 'kShopAdd' || fn === 'kShopSet') return base;
-  if (fn === 'kSavePrices') return Object.assign(base, { saved: a[1].length });
+  if (fn === 'kSavePrices') { a[1].forEach(function (o) { base.prices.list.forEach(function (x) { if (x.id === o.id) { x.price = +o.price; x.missing = false; } }); }); return Object.assign(base, { saved: a[1].length }); }
   if (fn === 'kSchedule') return { img: 'icon-512.png', name: 'luz.png', printed: a[2] };
   return { ok: true };
 }

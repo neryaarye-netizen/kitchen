@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#B45309">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ניהול הזמנות">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>ניהול הזמנות מזון ונסיעות | מטבח מאירים ביפו</title>
+<style>
+:root{--brand:#B45309;--brand2:#F59E0B;--ink:#1B2B3A;--mut:#5B6B7A;--bg:#F6F1EA;--card:#fff;--ok:#2E7D32;--no:#C62828;--blue:#1F4E79}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Heebo,Assistant,"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,#92400E,var(--brand));color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+header img{width:42px;height:42px;border-radius:10px;background:#fff}
+header .t{flex:1;min-width:0}
+header h1{margin:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{opacity:.9;font-size:13px}
+header button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;padding:8px 10px;font:inherit;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:12px 12px 96px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:0 2px 10px rgba(27,43,58,.07)}
+h2{font-size:18px;margin:6px 4px 10px;color:var(--blue)}
+.empty{text-align:center;color:var(--mut);padding:26px 10px}
+.empty b{display:block;font-size:40px;margin-bottom:6px}
+.inst{display:flex;align-items:center;gap:8px;margin:-14px -14px 10px;padding:10px 14px;border-radius:16px 16px 0 0;font-weight:800;font-size:16px}
+.meta{color:var(--mut);font-size:13px;line-height:1.6}
+.reason{background:#FFF8E1;border-right:4px solid #F1C232;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+td,th{border-bottom:1px solid #EDE6DC;padding:8px 4px;text-align:center;vertical-align:middle}
+th{color:var(--mut);font-weight:600;font-size:12px}
+td.what{text-align:right;font-weight:600}
+td.to{background:#FFF3CD;font-weight:800;border-radius:6px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--ok)}
+textarea,input[type=text],input[type=email],input[type=number],input[inputmode]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid #D9CFC2;border-radius:12px;background:#fff;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+.row{display:flex;gap:8px;margin-top:10px}
+.btn{flex:1;border:0;border-radius:12px;padding:13px 10px;font:inherit;font-weight:800;font-size:16px;color:#fff;background:var(--blue);cursor:pointer}
+.btn.ok{background:var(--ok)}.btn.no{background:var(--no)}.btn.brand{background:var(--brand)}.btn.ghost{background:#EFE7DC;color:var(--ink)}.btn.wa{background:#25D366}
+.btn:disabled{opacity:.55}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.c-ok{background:#D9EAD3;color:#1E5631}.c-no{background:#F4CCCC;color:#7A1C1C}.c-part{background:#FFF2CC;color:#7A5A00}.c-wait{background:#FDE7C7;color:#8A4B00}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#fff;display:flex;border-top:1px solid #E6DDD1;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 10px rgba(0,0,0,.05)}
+nav button{flex:1;border:0;background:none;font:inherit;font-size:11.5px;min-width:0;color:var(--mut);padding:8px 2px 9px;position:relative}
+nav button b{display:block;font-size:21px;line-height:1.2}
+nav button.on{color:var(--brand);font-weight:800}
+.badge{position:absolute;top:3px;right:calc(50% - 22px);background:var(--no);color:#fff;border-radius:999px;font-size:11px;min-width:18px;padding:0 5px;font-weight:800}
+.push{background:linear-gradient(135deg,#FFF7ED,#FFEDD5);border:1.5px solid #FDBA74}
+.lines{margin:8px 0;padding:0;list-style:none}
+.lines li{padding:8px 10px;border-radius:10px;margin-bottom:6px;font-size:14px;font-weight:600}
+.lines li.add{background:#E8F5E9}.lines li.del{background:#FDECEC}
+.price{display:flex;gap:8px;align-items:center;margin-top:8px}
+.price input{max-width:130px;text-align:center;font-weight:800}
+.hint{font-size:12px;color:var(--mut)}
+.seg{display:flex;background:#EFE7DC;border-radius:12px;padding:4px;gap:4px;margin-bottom:10px}
+.seg button{flex:1;border:0;border-radius:9px;padding:9px;font:inherit;font-weight:700;background:none;color:var(--ink)}
+.seg button.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.1);color:var(--brand)}
+.shot{width:100%;border-radius:12px;border:1px solid #E6DDD1;margin-top:10px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px}
+.spin.dk{border-color:#E6DDD1;border-top-color:var(--brand)}
+@keyframes s{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#1B2B3A;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;max-width:90%;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.modal .card{width:100%;max-width:560px;border-radius:18px 18px 0 0;margin:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+label.l{display:block;font-weight:700;margin:10px 0 6px}
+.demo{background:#1F4E79;color:#fff;text-align:center;font-size:13px;padding:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405Nywbr7bxiZzNt9TMDDUCBs4f5ftvPOa1hT7RLrNME4/exec';
+var IS_DEMO = !/^https:\/\//.test(API_URL);
+var S = { boot: null, tab: 'req', tok: '', busy: false, sched: { which: 'cur', img: '', name: '', loading: false, printed: false } };
+var $ = function (s) { return document.querySelector(s); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+function toast(m, ms) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2800); }
+function api(fn) {
+  var args = [].slice.call(arguments, 1);
+  if (IS_DEMO) return Promise.resolve(DEMO(fn, args));
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+    .then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || 'שגיאה'); return j.data; });
+}
+function fail(e) { S.busy = false; toast('⚠️ ' + (e && e.message || e), 4000); if (/להתחבר מחדש/.test(e && e.message)) { ls('ktok', null); S.boot = { view: 'klogin' }; render(); } else render(); }
+
+// ---------- כניסה ----------
+function start() {
+  var q = new URLSearchParams(location.search), k = q.get('k');
+  if (k && /^\w{20,}$/.test(k)) { ls('ktok', k); history.replaceState(null, '', location.pathname); }
+  S.tok = ls('ktok') || '';
+  if (!S.tok) { S.boot = { view: 'klogin' }; render(); return; }
+  render(true);
+  api('kBoot', S.tok).then(function (b) { S.boot = b; if (b.view !== 'kapp') ls('ktok', null); pickTab(); render(); }).catch(fail);
+}
+function pickTab() {
+  var b = S.boot; if (!b || b.view !== 'kapp') return;
+  var r = b.roles || [], kit = r.indexOf('kitchen') >= 0 || r.indexOf('admin') >= 0, drv = r.indexOf('drivers') >= 0 || r.indexOf('admin') >= 0;
+  if (!kit && S.tab !== 'hist' && S.tab !== 'more') S.tab = 'drv';
+  if (kit && !b.pending.length && drv && b.drivers.length && S.tab === 'req') S.tab = 'drv';
+}
+function refresh(quiet) {
+  if (!S.tok) return;
+  return api('kBoot', S.tok).then(function (b) { S.boot = b; if (b.view !== 'kapp') { ls('ktok', null); } render(); if (!quiet) toast('עודכן ✓', 1200); }).catch(function (e) { if (!quiet) fail(e); });
+}
+
+function render(loading) {
+  var b = S.boot, h = IS_DEMO ? '<div class="demo">הדמיה בלבד – שום דבר לא נשלח</div>' : '';
+  if (loading || !b) { $('#app').innerHTML = h + hdr('') + '<main><div class="empty"><span class="spin dk"></span><br><br>טוען…</div></main>'; return; }
+  if (b.view === 'klogin') { $('#app').innerHTML = h + hdr('') + loginView(); bindLogin(); return; }
+  var r = b.roles || [], kit = r.indexOf('kitchen') >= 0 || r.indexOf('admin') >= 0, drv = r.indexOf('drivers') >= 0 || r.indexOf('admin') >= 0;
+  var tabs = [];
+  if (kit) tabs.push(['req', '📨', 'לאישור', b.pending.length]);
+  if (drv) tabs.push(['drv', '🚐', 'נהגים', b.drivers.length]);
+  if (kit) tabs.push(['price', '💰', 'תמחור', (b.prices && b.prices.list.filter(function (x) { return x.missing; }).length) || 0]);
+  if (kit) tabs.push(['shop', '🛒', 'קניות', (b.shop || []).filter(function (x) { return r.indexOf('admin') >= 0 ? x.st === 'חדש' : x.st === 'נקנה'; }).length]);
+  if (kit) tabs.push(['sched', '🖨️', 'לו״ז']);
+  tabs.push(['hist', '🕘', 'היסטוריה']);
+  if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = tabs[0][0];
+  var body = { req: reqView, drv: drvView, price: priceView, shop: shopView, sched: schedView, hist: histView }[S.tab]();
+  $('#app').innerHTML = h + hdr(b.name + ' • ' + roleName(r)) + '<main>' + pushCard() + body + '</main>' +
+    '<nav>' + tabs.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '"><b>' + t[1] + '</b>' + t[2] + (t[3] ? '<span class="badge">' + t[3] + '</span>' : '') + '</button>'; }).join('') + '</nav>';
+  bind();
+  try { if (navigator.setAppBadge) { var n = (kit ? b.pending.length : 0) + (drv ? b.drivers.length : 0); n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } } catch (e) { }
+}
+function roleName(r) { return r.indexOf('admin') >= 0 ? 'מזכירות' : r.indexOf('kitchen') >= 0 ? 'מטבח' : 'אחראי נהגים'; }
+function hdr(sub) {
+  return '<header><img src="icon-192.png" alt=""><div class="t"><h1>ניהול הזמנות מזון ונסיעות</h1><small>' + esc(sub || 'מטבח מאירים ביפו') + '</small></div>' +
+    (S.boot && S.boot.view === 'kapp' ? '<button data-act="refresh" title="רענון">⟳</button>' : '') + '<button data-act="fb" title="הצעה לשיפור">💡</button></header>';
+}
+function loginView() {
+  var step = S.loginStep || 'phone';
+  if (step === 'phone') return '<main><div class="card"><h2>כניסה</h2><p class="meta">כותבים את מספר הטלפון שלך. אם הוא רשום בצוות (טבחים / אחראי נהגים) – נכנסים מיד.</p>' +
+    '<input type="tel" id="ph" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="050-0000000" value="' + esc(ls('kph') || '') + '" style="text-align:center;font-size:22px;letter-spacing:1px">' +
+    '<div class="row"><button class="btn brand" data-act="phlogin">כניסה</button></div>' +
+    '<div style="text-align:center;margin-top:14px"><a href="#" data-act="toemail" style="color:var(--mut);font-size:14px">כניסה עם מייל (מזכירות)</a></div></div></main>';
+  return '<main><div class="card"><h2>כניסה</h2>' + (step === 'email' ?
+    '<p class="meta">כותבים את המייל שרשום במערכת, ומקבלים קוד במייל.</p>' +
+    '<input type="email" id="em" dir="ltr" placeholder="name@yafo.org.il" value="' + esc(ls('kem') || '') + '"><div class="row"><button class="btn brand" data-act="sendcode">שליחת קוד למייל</button><button class="btn ghost" data-act="tophone">חזרה</button></div>' :
+    '<p class="meta">שלחנו קוד בן 6 ספרות אל <b dir="ltr">' + esc(S.loginEmail) + '</b></p><input inputmode="numeric" id="code" dir="ltr" maxlength="6" placeholder="••••••" style="text-align:center;font-size:24px;letter-spacing:8px">' +
+    '<div class="row"><button class="btn brand" data-act="verify">כניסה</button><button class="btn ghost" data-act="back">חזרה</button></div>') + '</div></main>';
+}
+function bindLogin() {
+  document.querySelectorAll('[data-act]').forEach(function (el) { el.onclick = act; });
+}
+
+// ---------- 🔔 התראות ----------
+function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
+function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone; }
+function pushCard() {
+  if (ls('kpush') === 'on' && 'Notification' in window && Notification.permission === 'granted') return '';
+  if (isIOS() && !standalone()) return '<div class="card push"><b>🔔 כדי לקבל התראות באייפון</b><div class="meta">לוחצים על <b>שיתוף ⬆️</b> ← <b>הוספה למסך הבית</b>, ואז פותחים את האפליקציה מהאייקון ומפעילים התראות.</div></div>';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) return '<div class="card push"><b>🔔 הטלפון/הדפדפן הזה לא תומך בהתראות.</b><div class="meta">אפשר להיכנס מכרום (אנדרואיד) או לאחר הוספה למסך הבית (אייפון).</div></div>';
+  if ('Notification' in window && Notification.permission === 'denied') return '<div class="card push"><b>🔕 ההתראות חסומות</b><div class="meta">צריך לאשר התראות לאתר בהגדרות הדפדפן/הטלפון, ואז לרענן.</div></div>';
+  return '<div class="card push"><b>🔔 הפעלת התראות</b><div class="meta">כדי שיקפוץ לטלפון כשמגיעה בקשת שינוי' + ((S.boot.roles || []).indexOf('drivers') >= 0 ? ' או שינוי בנסיעות' : '') + '.</div><div class="row"><button class="btn brand" data-act="push">הפעלה</button></div></div>';
+}
+function b64u2u8(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; }
+function enablePush() {
+  if (IS_DEMO) { ls('kpush', 'on'); toast('בהדמיה – התראות "הופעלו"'); render(); return; }
+  Notification.requestPermission().then(function (p) {
+    if (p !== 'granted') throw new Error('לא אושרו התראות');
+    return navigator.serviceWorker.ready;
+  }).then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u2u8(S.boot.vapid) }); });
+  }).then(function (sub) { return api('kSubscribe', S.tok, sub.toJSON()); })
+    .then(function () { ls('kpush', 'on'); toast('🔔 ההתראות הופעלו'); render(); }).catch(fail);
+}
+
+// ---------- 📨 בקשות לאישור ----------
+function itemsTable(r, editable) {
+  return '<table><tr>' + (editable ? '<th>✓</th>' : '') + '<th style="text-align:right">מה</th><th>היה</th><th>מבוקש</th></tr>' + r.items.map(function (it) {
+    return '<tr>' + (editable ? '<td><input type="checkbox" checked data-pick="' + r.id + '|' + it.key + '"></td>' : '') + '<td class="what">' + esc(it.what) + '</td><td>' + esc(it.from) + '</td><td class="to">' + esc(it.to) + '</td></tr>';
+  }).join('') + '</table>';
+}
+function reqHead(r) { return '<div class="inst" style="background:' + esc(r.color) + '">' + esc(r.inst) + '</div><div class="meta">' + esc(r.week) + '<br>ביקש/ה: <b>' + esc(r.who) + '</b> • ' + esc(r.at) + '</div>' + (r.reason ? '<div class="reason">💬 ' + esc(r.reason) + '</div>' : ''); }
+function reqView() {
+  var L = S.boot.pending;
+  if (!L.length) return '<h2>בקשות שינוי לאישור</h2><div class="card empty"><b>✓</b>אין בקשות שמחכות לאישור</div>';
+  return '<h2>בקשות שינוי לאישור (' + L.length + ')</h2>' + L.map(function (r) {
+    return '<div class="card">' + reqHead(r) + itemsTable(r, true) +
+      '<textarea id="note-' + r.id + '" placeholder="הערה למבקש (לא חובה)"></textarea>' +
+      '<div class="row"><button class="btn ok" data-act="approve" data-id="' + r.id + '">✓ אישור</button><button class="btn no" data-act="reject" data-id="' + r.id + '">✗ לא מאשרים</button></div>' +
+      '<div class="hint" style="margin-top:6px">אפשר לבטל סימון של שורה כדי לאשר רק חלק. אחרי אישור – הטבלה מתעדכנת, ואם יש שינוי בנסיעות אלירן מקבל התראה.</div></div>';
+  }).join('');
+}
+function decide(id, approve) {
+  var picks = {}, any = false;
+  document.querySelectorAll('[data-pick^="' + id + '|"]').forEach(function (c) { var k = c.getAttribute('data-pick').split('|')[1]; picks[k] = { ok: c.checked }; if (c.checked) any = true; });
+  if (approve && !any) { toast('לא סומנה אף שורה – אם לא מאשרים, לוחצים "לא מאשרים"'); return; }
+  var note = ($('#note-' + id) || {}).value || '';
+  if (!approve && !confirm('לדחות את הבקשה? המבקש יקבל מייל.')) return;
+  S.busy = true; render();
+  api('kDecide', S.tok, id, approve ? 'approve' : 'reject', note, picks).then(function (b) { S.busy = false; S.boot = b; toast(approve ? '✓ אושר – הטבלה עודכנה' : 'הבקשה נדחתה'); render(); }).catch(fail);
+}
+
+// ---------- 🚐 נהגים ----------
+function drvView() {
+  var L = S.boot.drivers;
+  if (!L.length) return '<h2>שינויים בנסיעות</h2><div class="card empty"><b>✓</b>אין שינויים בנסיעות שמחכים לאישור</div>';
+  return '<h2>שינויים בנסיעות – לעדכן את הנהגים (' + L.length + ')</h2>' + L.map(function (r) {
+    return '<div class="card"><div class="inst" style="background:' + esc(r.color) + '">' + esc(r.inst) + '</div><div class="meta">' + esc(r.week) + ' • אושר ע"י ' + esc(r.by) + ' ' + esc(r.decidedAt) + '</div>' +
+      '<ul class="lines">' + r.drv.lines.map(function (l) { return '<li class="' + (/^בוטל/.test(l) ? 'del' : 'add') + '">' + (/^בוטל/.test(l) ? '❌ ' : '➕ ') + esc(l) + '</li>'; }).join('') + '</ul>' +
+      '<input type="text" id="dn-' + r.id + '" placeholder="הערה למטבח (לא חובה) – למשל: נהג X יוצא ב-8:15">' +
+      '<div class="row"><button class="btn ok" data-act="ack" data-id="' + r.id + '">✓ עדכנתי את הנהגים</button></div></div>';
+  }).join('');
+}
+
+// ---------- 💰 תמחור ----------
+function guess(x) { var g = (S.boot.prices.guide || []).find(function (e) { return e.type && (x.typ.indexOf(e.type) >= 0 || e.type.indexOf(x.typ) >= 0); }); return g && g.price ? g : null; }
+function priceView() {
+  var P = S.boot.prices, L = P ? P.list : [];
+  if (!L.length) return '<h2>תמחור הזמנות מיוחדות</h2><div class="card empty"><b>✓</b>אין הזמנות מיוחדות לתמחור</div>';
+  var miss = L.filter(function (x) { return x.missing; }).length;
+  return '<h2>תמחור הזמנות מיוחדות</h2><div class="meta" style="margin:-4px 4px 10px">' + (miss ? '<b style="color:#B45309">' + miss + ' עוד בלי מחיר</b> • ' : '') + 'המחיר הוא לכל ההזמנה (סה״כ ₪).</div>' + L.map(function (x, i) {
+    var g = guess(x);
+    return '<div class="card" style="' + (x.missing ? 'border-right:5px solid #F59E0B' : '') + '"><div class="meta">' + esc(x.week) + ' • יום ' + esc(x.day) + '</div><b>' + esc(x.inst) + '</b><div style="margin-top:4px">' + esc(x.typ) + (x.desc ? ' – ' + esc(x.desc) : '') + (x.qty !== '' ? ' <b>× ' + esc(x.qty) + '</b>' : '') + '</div>' +
+      '<div class="price"><input inputmode="decimal" data-price="' + i + '" value="' + esc(x.price) + '" placeholder="₪"><span class="hint">' + (g ? 'הצעה: ' + g.price + ' ₪' + (g.unit ? ' ל' + esc(g.unit) : '') : '') + '</span></div></div>';
+  }).join('') + '<div class="row" style="position:sticky;bottom:78px"><button class="btn brand" data-act="saveprices">💾 שמירת המחירים</button></div>';
+}
+function savePrices() {
+  var L = S.boot.prices.list, out = [];
+  document.querySelectorAll('[data-price]').forEach(function (inp) { var x = L[+inp.getAttribute('data-price')], v = inp.value.trim(); if (String(v) !== String(x.price)) out.push({ id: x.id, price: v }); });
+  if (!out.length) { toast('לא שונה אף מחיר'); return; }
+  S.busy = true;
+  api('kSavePrices', S.tok, out).then(function (b) { S.busy = false; S.boot = b; toast('💾 נשמרו ' + b.saved + ' מחירים'); render(); }).catch(fail);
+}
+
+// ---------- 🛒 קניות ----------
+S.shopRows = 1;
+function shopView() {
+  var admin = (S.boot.roles || []).indexOf('admin') >= 0, L = S.boot.shop || [], rows = '';
+  for (var i = 0; i < S.shopRows; i++) rows += '<div style="display:flex;gap:6px;margin-top:8px"><input type="text" data-sh="what" placeholder="מה צריך? (למשל: שמן קנולה)" style="flex:3"><input type="text" data-sh="qty" placeholder="כמות" style="flex:1;min-width:0"></div>';
+  var form = '<div class="card"><b>🛒 בקשת קניות</b><div class="meta">כותבים מה חסר – זה נשלח לאתי במייל ובהתראה.</div>' + rows +
+    '<div style="display:flex;gap:6px;margin-top:8px"><select id="shwhen" style="flex:1;font:inherit;font-size:16px;padding:10px;border:1.5px solid #D9CFC2;border-radius:12px;background:#fff"><option value="">עד מתי? (לא חובה)</option><option>היום – דחוף</option><option>מחר</option><option>עד סוף השבוע</option><option>לשבוע הבא</option></select></div>' +
+    '<input type="text" id="shnote" placeholder="הערה (ספק, מותג…)" style="margin-top:8px">' +
+    '<div class="row"><button class="btn ghost" data-act="shmore">+ עוד פריט</button><button class="btn brand" data-act="shsend">שליחה</button></div></div>';
+  var stc = { 'חדש': 'c-wait', 'הוזמן': 'c-part', 'נקנה': 'c-ok', 'התקבל': 'c-ok', 'לא נקנה': 'c-no' };
+  var list = L.length ? L.map(function (x) {
+    var btns = admin ? ['הוזמן', 'נקנה', 'לא נקנה'].filter(function (t) { return t !== x.st; }).map(function (t) { return '<button class="btn ' + (t === 'לא נקנה' ? 'no' : t === 'נקנה' ? 'ok' : 'ghost') + '" style="padding:8px;font-size:14px" data-act="shst" data-id="' + esc(x.id) + '" data-st="' + t + '">' + t + '</button>'; }).join('')
+      : (x.st === 'נקנה' || x.st === 'הוזמן' ? '<button class="btn ok" style="padding:8px;font-size:14px" data-act="shst" data-id="' + esc(x.id) + '" data-st="התקבל">✓ התקבל במטבח</button>' : '');
+    return '<div class="card" style="padding:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>' + esc(x.what) + (x.qty ? ' × ' + esc(x.qty) : '') + '</b><span class="chip ' + (stc[x.st] || 'c-wait') + '">' + esc(x.st) + '</span></div>' +
+      '<div class="meta">' + esc(x.who) + ' • ' + esc(x.at) + (x.when ? ' • עד: ' + esc(x.when) : '') + (x.note ? '<br>💬 ' + esc(x.note) : '') + (x.by ? '<br>עודכן ע"י ' + esc(x.by) + ' ' + esc(x.upd) : '') + '</div>' + (btns ? '<div class="row" style="margin-top:8px">' + btns + '</div>' : '') + '</div>';
+  }).join('') : '<div class="card empty">עוד אין בקשות קניות</div>';
+  return '<h2>קניות למטבח</h2>' + form + '<h2 style="margin-top:16px">רשימת הבקשות</h2>' + list;
+}
+function shopSend() {
+  var items = [], whats = document.querySelectorAll('[data-sh="what"]'), qtys = document.querySelectorAll('[data-sh="qty"]'), when = $('#shwhen').value, note = $('#shnote').value;
+  whats.forEach(function (w, i) { if (w.value.trim()) items.push({ what: w.value.trim(), qty: qtys[i].value.trim(), when: when, note: note }); });
+  if (!items.length) return toast('כתבו מה צריך לקנות');
+  S.busy = true;
+  api('kShopAdd', S.tok, items).then(function (b) { S.busy = false; S.boot = b; S.shopRows = 1; toast('🛒 נשלח לאתי'); render(); }).catch(fail);
+}
+
+// ---------- 🖨️ לו"ז ----------
+function schedView() {
+  var w = S.boot.weeks || {}, s = S.sched;
+  if (s.which === 'next' && !w.next) s.which = 'cur';
+  return '<h2>הלו״ז המעודכן</h2><div class="card">' +
+    '<div class="seg"><button data-wk="cur" class="' + (s.which === 'cur' ? 'on' : '') + '">השבוע</button>' + (w.next ? '<button data-wk="next" class="' + (s.which === 'next' ? 'on' : '') + '">שבוע הבא</button>' : '') + '</div>' +
+    '<div class="meta">' + esc(s.which === 'next' ? w.next : w.cur) + '</div>' +
+    '<div class="row"><button class="btn brand" data-act="print"' + (s.loading ? ' disabled' : '') + '>🖨️ שליחה למזכירות להדפסה</button></div>' +
+    '<div class="row"><button class="btn ghost" data-act="img"' + (s.loading ? ' disabled' : '') + '>🖼️ רק תמונה לוואטסאפ</button></div>' +
+    '<div class="hint" style="margin-top:8px">בשני המקרים מקבלים כאן תמונה של הלו״ז לפי ההזמנות כרגע, מוכנה לשליחה בוואטסאפ. "להדפסה" שולח לאתי גם PDF בגודל A3 ו-A4.</div></div>' +
+    (s.loading ? '<div class="card empty"><span class="spin dk"></span><br><br>מכין את הלו״ז… (בערך 15–30 שניות)</div>' : '') +
+    (s.img ? '<div class="card">' + (s.printed ? '<div class="chip c-ok">✓ נשלח לאתי להדפסה</div>' : '') +
+      '<img class="shot" src="' + s.img + '" alt="לו״ז"><div class="row"><button class="btn wa" data-act="share">📲 שליחה בוואטסאפ</button><a class="btn ghost" style="text-align:center;text-decoration:none" download="' + esc(s.name) + '" href="' + s.img + '">⬇️ שמירה</a></div></div>' : '');
+}
+function schedule(print) {
+  S.sched.loading = true; S.sched.img = ''; S.sched.printed = false; render();
+  api('kSchedule', S.tok, S.sched.which, print).then(function (r) {
+    S.sched.loading = false; S.sched.img = r.img; S.sched.name = r.name; S.sched.printed = r.printed;
+    if (!r.img) toast(print ? 'נשלח להדפסה ✓ (התמונה לא נוצרה – נסו שוב)' : 'התמונה לא נוצרה – נסו שוב בעוד רגע', 4000); else if (print) toast('✓ נשלח לאתי להדפסה');
+    render();
+  }).catch(function (e) { S.sched.loading = false; fail(e); });
+}
+function share() {
+  var s = S.sched;
+  fetch(s.img).then(function (r) { return r.blob(); }).then(function (bl) {
+    var f = new File([bl], s.name, { type: bl.type || 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], text: 'לו״ז מטבח מעודכן' });
+    var a = document.createElement('a'); a.href = s.img; a.download = s.name; a.click(); toast('התמונה נשמרה – מצרפים אותה בוואטסאפ');
+  }).catch(function (e) { if (e && e.name !== 'AbortError') toast('לא הצלחתי לשתף – אפשר ללחוץ "שמירה"'); });
+}
+
+// ---------- 🕘 היסטוריה ----------
+function histView() {
+  var L = S.boot.recent;
+  if (!L.length) return '<h2>החלטות אחרונות</h2><div class="card empty">עוד אין</div>';
+  return '<h2>החלטות אחרונות</h2>' + L.map(function (r) {
+    var st = { approved: ['c-ok', '✓ אושר'], partial: ['c-part', '✓ אושר חלקית'], rejected: ['c-no', '✗ לא אושר'] }[r.status] || ['c-wait', r.status];
+    var d = r.drv ? (r.drv.status === 'open' ? '<span class="chip c-wait">🚐 מחכה לאחראי הנהגים</span>' : '<span class="chip c-ok">🚐 הנהגים עודכנו – ' + esc(r.drv.by) + '</span>') : '';
+    return '<div class="card"><div class="inst" style="background:' + esc(r.color) + '">' + esc(r.inst) + '</div><span class="chip ' + st[0] + '">' + st[1] + '</span> <span class="meta">ע"י ' + esc(r.by) + ' • ' + esc(r.decidedAt) + '</span> ' + d +
+      '<div class="meta" style="margin-top:6px">' + esc(r.week) + ' • ביקש/ה ' + esc(r.who) + '</div>' + itemsTable(r, false) + (r.note ? '<div class="reason">💬 ' + esc(r.note) + '</div>' : '') +
+      (r.drv && r.drv.note ? '<div class="reason">🚐 ' + esc(r.drv.note) + '</div>' : '') + '</div>';
+  }).join('');
+}
+
+// ---------- 💡 הצעה לשיפור ----------
+function feedback() {
+  var m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div class="card"><h2>💡 הצעה לשיפור / בקשה לאפליקציה</h2><div class="meta">כל רעיון, משהו שלא נוח או לא עובד – זה מגיע ישר לנריה.</div>' +
+    '<label class="l">סוג</label><div class="seg" id="fbk"><button data-k="idea" class="on">רעיון</button><button data-k="bug">משהו לא עובד</button><button data-k="other">אחר</button></div>' +
+    '<textarea id="fbt" placeholder="מה היה עוזר לך?" style="min-height:110px"></textarea>' +
+    '<div class="row"><button class="btn brand" id="fbs">שליחה</button><button class="btn ghost" id="fbc">ביטול</button></div></div>';
+  document.body.appendChild(m);
+  var kind = 'idea';
+  m.querySelectorAll('#fbk button').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); m.querySelectorAll('#fbk button').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
+  m.onclick = function (e) { if (e.target === m) m.remove(); };
+  m.querySelector('#fbc').onclick = function () { m.remove(); };
+  m.querySelector('#fbs').onclick = function () {
+    var t = m.querySelector('#fbt').value.trim(); if (t.length < 3) { toast('כתבו כמה מילים'); return; }
+    this.disabled = true;
+    var b = S.boot || {};
+    api('sendFeedback', { app: 'אפליקציית ניהול הזמנות ונסיעות', who: b.name || '', email: b.email || ls('kem') || '', kind: kind, text: t })
+      .then(function () { m.remove(); toast('תודה! ההצעה נשלחה 🙏'); }).catch(function (e) { m.remove(); fail(e); });
+  };
+}
+
+// ---------- אירועים ----------
+function act(e) {
+  var el = e.currentTarget, a = el.getAttribute('data-act'), id = el.getAttribute('data-id');
+  if (S.busy && a !== 'fb') return;
+  if (a === 'refresh') return refresh();
+  if (a === 'fb') return feedback();
+  if (a === 'push') return enablePush();
+  if (a === 'approve') return decide(id, true);
+  if (a === 'reject') return decide(id, false);
+  if (a === 'ack') { S.busy = true; el.disabled = true; return api('kAck', S.tok, id, ($('#dn-' + id) || {}).value || '').then(function (b) { S.busy = false; S.boot = b; toast('✓ תודה! המטבח יקבל עדכון'); render(); }).catch(fail); }
+  if (a === 'saveprices') return savePrices();
+  if (a === 'shmore') { var keep = [].map.call(document.querySelectorAll('[data-sh]'), function (x) { return x.value; }), w0 = $('#shwhen').value, n0 = $('#shnote').value; S.shopRows++; render();
+    document.querySelectorAll('[data-sh]').forEach(function (x, i) { if (keep[i] != null) x.value = keep[i]; }); $('#shwhen').value = w0; $('#shnote').value = n0; var all = document.querySelectorAll('[data-sh="what"]'); all[all.length - 1].focus(); return; }
+  if (a === 'shsend') return shopSend();
+  if (a === 'shst') { S.busy = true; return api('kShopSet', S.tok, id, el.getAttribute('data-st')).then(function (b) { S.busy = false; S.boot = b; toast('עודכן ✓'); render(); }).catch(fail); }
+  if (a === 'print') return schedule(true);
+  if (a === 'img') return schedule(false);
+  if (a === 'share') return share();
+  if (a === 'sendcode') {
+    var em = ($('#em').value || '').trim().toLowerCase(); if (!/@/.test(em)) return toast('כתבו מייל');
+    el.disabled = true; ls('kem', em);
+    return api('kLogin', em).then(function () { S.loginStep = 'code'; S.loginEmail = em; render(); }).catch(function (x) { el.disabled = false; toast('⚠️ ' + x.message, 4500); });
+  }
+  if (a === 'back' || a === 'toemail') { e.preventDefault(); S.loginStep = 'email'; return render(); }
+  if (a === 'tophone') { S.loginStep = 'phone'; return render(); }
+  if (a === 'phlogin') {
+    var ph = ($('#ph').value || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return toast('כתבו מספר טלפון מלא');
+    el.disabled = true; ls('kph', ph);
+    return api('kPhoneLogin', ph).then(function (b) { S.tok = b.tok; ls('ktok', b.tok); S.boot = b; pickTab(); render(); toast('שלום ' + (b.name || '') + ' 👋'); }).catch(function (x) { el.disabled = false; toast('⚠️ ' + x.message, 4500); });
+  }
+  if (a === 'verify') {
+    el.disabled = true;
+    return api('kVerify', S.loginEmail, $('#code').value).then(function (b) { S.tok = b.tok; ls('ktok', b.tok); S.boot = b; S.loginStep = 'phone'; pickTab(); render(); }).catch(function (x) { el.disabled = false; toast('⚠️ ' + x.message, 4000); });
+  }
+}
+function bind() {
+  document.querySelectorAll('[data-act]').forEach(function (el) { el.onclick = act; });
+  document.querySelectorAll('[data-tab]').forEach(function (el) { el.onclick = function () { S.tab = el.getAttribute('data-tab'); render(); scrollTo(0, 0); }; });
+  document.querySelectorAll('[data-wk]').forEach(function (el) { el.onclick = function () { S.sched.which = el.getAttribute('data-wk'); S.sched.img = ''; render(); }; });
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden && S.boot && S.boot.view === 'kapp') refresh(true); });
+if ('serviceWorker' in navigator && !IS_DEMO) {
+  navigator.serviceWorker.register('sw.js');
+  navigator.serviceWorker.addEventListener('message', function (e) { if (e.data === 'refresh') refresh(true); });
+}
+
+// ---------- הדמיה ----------
+function DEMO(fn, a) {
+  var it = function (w, f, t) { return { key: 'q' + Math.random(), what: w, from: f, to: t }; };
+  var base = { view: 'kapp', email: 'kitchen@yafo.org.il', name: 'יוסי הטבח', roles: ['kitchen', 'drivers'], vapid: 'x', weeks: { cur: '20.12.26 – 26.12.26, פרשת ויגש', next: '27.12.26 – 2.1.27, פרשת ויחי' },
+    pending: [{ id: 'a1', inst: 'מכינת ארזי הלבנון (הרב שרון)', color: '#CFE2F3', week: 'השבוע הנוכחי • 20.12.26 – 26.12.26', who: 'הרב שרון', at: '22.12.26 16:40', reason: 'ביום רביעי יוצאים לטיול – לא צריך ערב, וצריך בוקר מוקדם',
+      items: [it('יום רביעי – ערב', '35', '—'), it('יום רביעי – בוקר', '35', '40'), it('בקשה מיוחדת חדשה: טיול / פיקניק • יום רביעי • 7:00 • כריכים (כמות)', '—', '40')] },
+      { id: 'a2', inst: 'מדרשת שילוב', color: '#EAD1DC', week: 'השבוע הנוכחי • 20.12.26 – 26.12.26', who: 'שירה', at: '22.12.26 15:10', reason: '', items: [it('יום חמישי – ערב', '80', '95')] }],
+    drivers: [{ id: 'd1', inst: 'מכינת שילובים יפו (הרב קוסטה)', color: '#D0E0E3', week: 'השבוע הנוכחי', by: 'המטבח', decidedAt: '22.12.26 14:05', items: [], drv: { status: 'open', lines: ['נוסף: יום חמישי 24.12 12:30 – מכינת שילובים יפו – ארוחת צהריים (45)', 'בוטל: יום שישי 25.12 8:30 – מכינת שילובים יפו – ארוחת בוקר'] } }],
+    recent: [{ id: 'h1', inst: 'ישיבת יפו', color: '#D9EAD3', week: 'השבוע הנוכחי', who: 'משה', at: '21.12.26 10:00', status: 'approved', by: 'המטבח', decidedAt: '21.12.26 11:20', note: '', items: [it('יום שני – צהריים', '160', '175')], drv: { status: 'done', by: 'אלירן', lines: [] } }],
+    shop: [{ id: 's1', what: 'שמן קנולה', qty: '4 בקבוקים', when: 'מחר', note: '', who: 'טבח 1', at: '22.12.26 12:10', st: 'חדש', by: '', upd: '' },
+      { id: 's2', what: 'אורז פרסי', qty: '25 ק״ג', when: 'עד סוף השבוע', note: 'מהספק הרגיל', who: 'טבח 2', at: '21.12.26 09:30', st: 'נקנה', by: 'אתי', upd: '21.12.26 15:00' }],
+    prices: { guide: [{ type: 'מגש פירות', unit: 'מגש', price: 120 }, { type: 'טיול / פיקניק', unit: 'מנה', price: 18 }], list: [
+      { id: 'p1', week: '20.12.26 – 26.12.26', day: 'רביעי', inst: 'מכינת ארזי הלבנון', typ: 'טיול / פיקניק', desc: 'כריכים ושתייה', qty: 40, price: '', missing: true },
+      { id: 'p2', week: '20.12.26 – 26.12.26', day: 'חמישי', inst: 'מדרשת שילוב', typ: 'מגש פירות', desc: 'ערב מדרשה', qty: 3, price: 360, missing: false }] } };
+  if (fn === 'kBoot' && a[0] === 'none') return { view: 'klogin' };
+  if (fn === 'kBoot' || fn === 'kVerify' || fn === 'kPhoneLogin') return Object.assign(base, { tok: 'demo00000000000000000000' });
+  if (fn === 'kDecide') { base.pending = base.pending.filter(function (r) { return r.id !== a[1]; }); return base; }
+  if (fn === 'kAck') { base.drivers = []; return base; }
+  if (fn === 'kShopAdd' || fn === 'kShopSet') return base;
+  if (fn === 'kSavePrices') return Object.assign(base, { saved: a[1].length });
+  if (fn === 'kSchedule') return { img: 'icon-512.png', name: 'luz.png', printed: a[2] };
+  return { ok: true };
+}
+start();
+</script>
+</body>
+</html>

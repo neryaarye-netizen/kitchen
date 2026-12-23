@@ -277,7 +277,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
     else h += renderOrder();
     h += '<div class="foot">מטבח מאירים ביפו • לכל שאלה – פונים למחלקת המטבח</div></div>';
     if (B.view === 'order' && !S.done && S.week) h += renderBar();
-    if (B.view === 'prices') h += '<div class="bar"><div class="in"><div class="s">' + (PR.saved ? '✓ נשמר' : PR.dirty ? 'יש שינויים שלא נשמרו' : 'משנים מחיר ולוחצים שמירה') + '</div>' +
+    if (B.view === 'prices') h += '<div class="bar"><div class="in"><div class="s">' + (PR.saved ? '<b style="color:#2E7D32;font-size:16px">✓ נשמר בהצלחה' + (PR.savedN ? ' – ' + PR.savedN + ' שינויים' : '') + ' (' + PR.savedAt + ')</b>' : PR.dirty ? 'יש שינויים שלא נשמרו' : 'משנים מחיר ולוחצים שמירה') + '</div>' +
       '<button type="button" class="btn pri big" data-act="prsave"' + (PR.sending ? ' disabled' : '') + '>' + (PR.sending ? '<span class="spin"></span> שומר…' : '💾 שמירה') + '</button></div></div>';
     app.innerHTML = h;
     bind();
@@ -386,7 +386,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycby7c3L6vjqJX3nAkV_DFC405N
     });
     data.guide = B.guide.map(function (g, i) { return { type: g.type, unit: g.unit, price: +prVal('g:' + i, g.price) || 0 }; });
     PR.sending = true; render();
-    var ok = function (res) { PR.sending = false; PR.saved = true; PR.dirty = false; if (res && res.boot) { B = res.boot; PR.vals = {}; PR.sug = {}; } render(); };
+    var ok = function (res) { PR.sending = false; PR.saved = true; PR.dirty = false; PR.savedN = res && res.saved; PR.savedAt = new Date().toTimeString().slice(0, 5); if (res && res.boot) { B = res.boot; PR.vals = {}; PR.sug = {}; } render(); };
     var fail = function (er) { PR.sending = false; render(); alert('לא נשמר: ' + (er && er.message ? er.message : er)); };
     if (IS_DEMO) return setTimeout(ok, 500);
     call('savePrices', [B.tok, data], ok, fail);
